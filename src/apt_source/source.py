@@ -125,6 +125,7 @@ class AptSourceFileData:
     def __init__(self, file: Path, line_number: Optional[int]):
         self.file = file
         self.line_number = line_number
+        self.mtime = file.stat().st_mtime
 
     def to_string(self) -> str:
         return f"{self.file}:{self.line_number}"
@@ -225,13 +226,21 @@ class AptSourceTable:
         return self.entries
 
     # TODO: Atomicity must be ensured: implement atomic pattern
-    # TODO: Source data may be obsoleted: implement mtime check
     def save(self) -> None:
-        map = self.__get_map_source_file_to_entries()
-        for path, entries in map.items():
+        for path, ids in self.__get_map_source_file_to_ids().items():
+            mtime = path.stat().st_mtime
             with path.open("r+") as f:
                 content = f.readlines()
-                for line, entry in entries:
+                for line, id in ids:
+                    entry = self.entries.get(id)
+                    if not entry:
+                        continue
+                    file_data = self.locations.get(id)
+                    if file_data and file_data.mtime != mtime:
+                        raise Exception(
+                            f"The source '{path.as_posix()}' has been modified. The operation may not be safe."
+                        )
+
                     if line and line <= len(content):
                         content[line] = entry.to_string()
                     else:
@@ -263,18 +272,16 @@ class AptSourceTable:
         except Exception as e:
             raise Exception(f"{line_number}: {e}")
 
-    def __get_map_source_file_to_entries(
+    def __get_map_source_file_to_ids(
         self,
-    ) -> dict[Path, list[tuple[Optional[int], AptSourceEntry]]]:
-        result: dict[Path, list[tuple[Optional[int], AptSourceEntry]]] = {}
+    ) -> dict[Path, list[tuple[Optional[int], Id]]]:
+        result: dict[Path, list[tuple[Optional[int], AptSourceTable.Id]]] = {}
         for id, file_data in self.locations.items():
             result[file_data.file] = result.setdefault(file_data.file, [])
-            got = self.entries.get(id)
-            if got:
-                result[file_data.file].append((file_data.line_number, got))
-        for id, entry in self.entries.items():
+            result[file_data.file].append((file_data.line_number, id))
+        for id, _ in self.entries.items():
             if id in self.locations:
                 continue
             result[self.main_source] = result.setdefault(self.main_source, [])
-            result[self.main_source].append((None, entry))
+            result[self.main_source].append((None, id))
         return result
