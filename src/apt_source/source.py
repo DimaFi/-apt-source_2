@@ -121,6 +121,15 @@ class AptSourceEntry:
         return " ".join(builder)
 
 
+class AptSourceFileData:
+    def __init__(self, file: Path, line_number: Optional[int]):
+        self.file = file
+        self.line_number = line_number
+
+    def to_string(self) -> str:
+        return f"{self.file}:{self.line_number}"
+
+
 class AptSourceTable:
     class Exception(Exception):
         pass
@@ -162,7 +171,7 @@ class AptSourceTable:
         self.sources: list[Path] = sources
         self.main_source: Path = main_source
         self.entries: dict[AptSourceTable.Id, AptSourceEntry] = {}
-        self.locations: dict[AptSourceTable.Id, tuple[Path, Optional[int]]] = {}
+        self.locations: dict[AptSourceTable.Id, AptSourceFileData] = {}
         self.id_generator: AptSourceTable.IdGenerator = AptSourceTable.IdGenerator()
 
     def load(self) -> None:
@@ -200,7 +209,7 @@ class AptSourceTable:
         id = self.id_generator.new(name)
         self.entries[id] = entity
         if file_path:
-            self.locations[id] = (file_path, line_number)
+            self.locations[id] = AptSourceFileData(file_path, line_number)
 
     def remove(self, id: Id) -> None:
         self.entries.pop(id)
@@ -209,7 +218,7 @@ class AptSourceTable:
     def get(self, id: Id) -> Optional[AptSourceEntry]:
         return self.entries.get(id)
 
-    def get_location(self, id: Id) -> Optional[tuple[Path, Optional[int]]]:
+    def get_location(self, id: Id) -> Optional[AptSourceFileData]:
         return self.locations.get(id)
 
     def list_all(self) -> dict[Id, AptSourceEntry]:
@@ -258,11 +267,11 @@ class AptSourceTable:
         self,
     ) -> dict[Path, list[tuple[Optional[int], AptSourceEntry]]]:
         result: dict[Path, list[tuple[Optional[int], AptSourceEntry]]] = {}
-        for id, (path, line) in self.locations.items():
-            result[path] = result.setdefault(path, [])
+        for id, file_data in self.locations.items():
+            result[file_data.file] = result.setdefault(file_data.file, [])
             got = self.entries.get(id)
             if got:
-                result[path].append((line, got))
+                result[file_data.file].append((file_data.line_number, got))
         for id, entry in self.entries.items():
             if id in self.locations:
                 continue
