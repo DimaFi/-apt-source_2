@@ -202,6 +202,15 @@ class AptSourceTable:
         self.entries.pop(id)
         self.locations.pop(id)
 
+    def get(self, id: Id) -> Optional[AptSourceEntry]:
+        return self.entries.get(id)
+
+    def get_location(self, id: Id) -> Optional[tuple[Path, int]]:
+        return self.locations.get(id)
+
+    def list_all(self) -> dict[Id, AptSourceEntry]:
+        return self.entries
+
     @staticmethod
     def parse(file_path: Path) -> dict[int, AptSourceEntry]:
         result: dict[int, AptSourceEntry] = {}
