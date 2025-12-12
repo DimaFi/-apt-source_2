@@ -211,6 +211,22 @@ class AptSourceTable:
     def list_all(self) -> dict[Id, AptSourceEntry]:
         return self.entries
 
+    # TODO: Atomicity must be ensured: implement atomic pattern
+    # TODO: Source data may be obsoleted: implement mtime check
+    def save(self) -> None:
+        map = self.__get_map_source_file_to_entries()
+        for path, entries in map.items():
+            with path.open("r+") as f:
+                content = f.readlines()
+                for line, entry in entries:
+                    if line and line <= len(content):
+                        content[line] = entry.to_string()
+                    else:
+                        content.append(entry.to_string())
+                f.seek(0)
+                f.writelines(content)
+                f.truncate()
+
     @staticmethod
     def parse(file_path: Path) -> dict[int, AptSourceEntry]:
         result: dict[int, AptSourceEntry] = {}
@@ -233,3 +249,19 @@ class AptSourceTable:
             return AptSourceEntry.from_string(line)
         except Exception as e:
             raise Exception(f"{line_number}: {e}")
+
+    def __get_map_source_file_to_entries(
+        self,
+    ) -> dict[Path, list[tuple[Optional[int], AptSourceEntry]]]:
+        result: dict[Path, list[tuple[Optional[int], AptSourceEntry]]] = {}
+        for id, (path, line) in self.locations.items():
+            result[path] = result.setdefault(path, [])
+            got = self.entries.get(id)
+            if got:
+                result[path].append((line, got))
+        for id, entry in self.entries.items():
+            if id in self.locations:
+                continue
+            result[self.main_source] = result.setdefault(self.main_source, [])
+            result[self.main_source].append((None, entry))
+        return result
