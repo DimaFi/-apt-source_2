@@ -1,0 +1,160 @@
+#
+# Copyright (C) 2025 Kirill Sharov <sheriffkorov@altlinux.org>
+#
+# This file is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program; if not, write to the Free Software
+# Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA.
+#
+
+import re
+from pathlib import Path
+from typing import Optional
+
+SOURCES_LIST_FILE_PATH = Path("/etc/apt/sources.list")
+SOURCES_LIST_DIR_PATH = Path("/etc/apt/sources.list.d/")
+
+REPO_PATTERN = re.compile(
+    r"^\s*"
+    r"(rpm|rpm-dir|rpm-src|rpm-src-dir)"  # Type
+    r"(\s+\[[A-Za-z0-9_-]+\])?"  # Sign (optional)
+    r"\s+"
+    r"(https?|ftp|rsync|file)://[^\s]+"  # URI
+    r"\s+"
+    r"([^\s]+)"  # Suite
+    r"(\s+[^\s]+)+"  # Components (at least one)
+    r"\s*"
+)
+
+
+class AptSourceEntry:
+    class NotEntryException(Exception):
+        pass
+
+    def __init__(
+        self,
+        type: str,
+        sign: Optional[str],
+        uri: str,
+        suite: str,
+        components: list[str],
+        enabled: bool,
+    ):
+        self.type = type
+        self.sign = sign
+        self.uri = uri
+        self.suite = suite
+        self.components = components
+        self.enabled = enabled
+
+    @classmethod
+    def from_string(cls, string: str):
+        # NOTE: Try uncomment
+        is_comment = False
+        if string.startswith("#"):
+            is_comment = True
+            string = string.removeprefix("#").strip()
+
+        if not REPO_PATTERN.fullmatch(string):
+            if is_comment:
+                raise AptSourceEntry.NotEntryException("It is just a comment")
+            else:
+                raise AptSourceEntry.NotEntryException("Invalid repo line")
+
+        result = string.split()
+        is_signed = result[1].startswith("[") and result[1].endswith("]")
+
+        (sign, shift) = (result[1][1:-1], 2) if is_signed else (None, 1)
+        return cls(
+            result[0],
+            sign,
+            result[shift],
+            result[shift + 1],
+            result[shift + 2 :],
+            not is_comment,
+        )
+
+    # NOTE: What about sign? I just ignore it yet.
+    def __soft_eq__(self, other):
+        return (self.type, f"{self.uri}/{self.suite}") == (
+            other.type,
+            f"{other.uri}/{other.suite}",
+        )
+
+    def __eq__(self, other) -> bool:
+        return self.__soft_eq__(other) and set(self.components) == set(other.components)
+
+    def __lt__(self, other) -> bool:
+        return self.__soft_eq__(other) and set(self.components) < set(other.components)
+
+    def __le__(self, other) -> bool:
+        return self.__soft_eq__(other) and set(self.components) <= set(other.components)
+
+    def __gt__(self, other) -> bool:
+        return self.__soft_eq__(other) and set(self.components) > set(other.components)
+
+    def __ge__(self, other) -> bool:
+        return self.__soft_eq__(other) and set(self.components) >= set(other.components)
+
+    def __neq__(self, other) -> bool:
+        return not self.__eq__(other)
+
+    def to_string(self) -> str:
+        builder = []
+        if not self.enabled:
+            builder.append("#")
+        builder.append(self.type)
+        if self.sign:
+            builder.append(f"[{self.sign}]")
+        builder.append(self.uri)
+        builder.append(self.suite)
+        builder += self.components
+        return " ".join(builder)
+
+
+class AptSourceTable:
+    class Exception(Exception):
+        pass
+
+    def __init__(self) -> None:
+        self.entries: dict[Path, dict[int, AptSourceEntry]] = {}
+
+    def load(self) -> None:
+        self.entries.clear()
+        for file_path in SOURCES_LIST_DIR_PATH.iterdir():
+            self.entries[file_path] = AptSourceTable.parse(file_path)
+        self.entries[SOURCES_LIST_FILE_PATH] = AptSourceTable.parse(
+            SOURCES_LIST_FILE_PATH
+        )
+
+    @staticmethod
+    def parse(file_path: Path) -> dict[int, AptSourceEntry]:
+        result: dict[int, AptSourceEntry] = {}
+        if file_path.suffix != ".list":
+            return result
+
+        lines = file_path.read_text(encoding="utf-8").splitlines()
+        for i in range(len(lines)):
+            if not lines[i].strip():
+                continue
+            try:
+                result[i + 1] = AptSourceTable.__parse_line__(i + 1, lines[i])
+            except Exception:
+                continue
+        return result
+
+    @staticmethod
+    def __parse_line__(line_number: int, line: str) -> AptSourceEntry:
+        try:
+            return AptSourceEntry.from_string(line)
+        except Exception as e:
+            raise Exception(f"{line_number}: {e}")
