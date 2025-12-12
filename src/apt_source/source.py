@@ -190,6 +190,10 @@ class AptSourceTable:
         if file_path and line_number:
             self.locations[id] = (file_path, line_number)
 
+    def remove(self, id: Id) -> None:
+        self.entries.pop(id)
+        self.locations.pop(id)
+
     @staticmethod
     def parse(file_path: Path) -> dict[int, AptSourceEntry]:
         result: dict[int, AptSourceEntry] = {}
