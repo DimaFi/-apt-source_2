@@ -20,8 +20,8 @@ import re
 from pathlib import Path
 from typing import Optional
 
-SOURCES_LIST_FILE_PATH = Path("/etc/apt/sources.list")
-SOURCES_LIST_DIR_PATH = Path("/etc/apt/sources.list.d/")
+SOURCES_LIST_MAIN_FILE_PATH = Path("/etc/apt/sources.list")
+SOURCES_LIST_EXTRA_FILE_PATHS = list(Path("/etc/apt/sources.list.d").glob("*.list"))
 
 REPO_PATTERN = re.compile(
     r"^\s*"
@@ -146,7 +146,13 @@ class AptSourceTable:
         def __hash__(self):
             return hash((self.name, self.relative_order))
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        main_source: Path = SOURCES_LIST_MAIN_FILE_PATH,
+        sources: list[Path] = SOURCES_LIST_EXTRA_FILE_PATHS,
+    ) -> None:
+        self.sources: list[Path] = sources
+        self.main_source: Path = main_source
         self.id_name_count: dict[str, int] = {}
         self.entries: dict[AptSourceTable.Id, AptSourceEntry] = {}
         self.locations: dict[AptSourceTable.Id, tuple[Path, int]] = {}
@@ -155,15 +161,17 @@ class AptSourceTable:
         self.entries.clear()
         self.id_name_count.clear()
         self.locations.clear()
-        for file_path in SOURCES_LIST_DIR_PATH.iterdir():
+        for file_path in self.sources:
             if file_path.name.split(".")[0] == AptSourceTable.Id.MAIN:
                 # NOTE: Ignore that
                 continue
             for line_number, entity in AptSourceTable.parse(file_path).items():
                 self.add(entity=entity, file_path=file_path, line_number=line_number)
-        for line_number, entity in AptSourceTable.parse(SOURCES_LIST_FILE_PATH).items():
+        for line_number, entity in AptSourceTable.parse(self.main_source).items():
             self.add(
-                entity=entity, file_path=SOURCES_LIST_FILE_PATH, line_number=line_number
+                entity=entity,
+                file_path=self.main_source,
+                line_number=line_number,
             )
 
     def add(
@@ -175,7 +183,7 @@ class AptSourceTable:
         name = (
             (
                 AptSourceTable.Id.MAIN
-                if file_path == SOURCES_LIST_FILE_PATH
+                if file_path == self.main_source
                 else file_path.name.split(".")[0]
             )
             if file_path
