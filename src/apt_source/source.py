@@ -155,7 +155,7 @@ class AptSourceTable:
         self.main_source: Path = main_source
         self.id_name_count: dict[str, int] = {}
         self.entries: dict[AptSourceTable.Id, AptSourceEntry] = {}
-        self.locations: dict[AptSourceTable.Id, tuple[Path, int]] = {}
+        self.locations: dict[AptSourceTable.Id, tuple[Path, Optional[int]]] = {}
 
     def load(self) -> None:
         self.entries.clear()
@@ -195,7 +195,7 @@ class AptSourceTable:
             relative_order=self.id_name_count[name],
         )
         self.entries[id] = entity
-        if file_path and line_number:
+        if file_path:
             self.locations[id] = (file_path, line_number)
 
     def remove(self, id: Id) -> None:
@@ -205,7 +205,7 @@ class AptSourceTable:
     def get(self, id: Id) -> Optional[AptSourceEntry]:
         return self.entries.get(id)
 
-    def get_location(self, id: Id) -> Optional[tuple[Path, int]]:
+    def get_location(self, id: Id) -> Optional[tuple[Path, Optional[int]]]:
         return self.locations.get(id)
 
     def list_all(self) -> dict[Id, AptSourceEntry]:
