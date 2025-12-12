@@ -18,7 +18,7 @@
 
 import re
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Self
 
 SOURCES_LIST_MAIN_FILE_PATH = Path("/etc/apt/sources.list")
 SOURCES_LIST_EXTRA_FILE_PATHS = list(Path("/etc/apt/sources.list.d").glob("*.list"))
@@ -146,6 +146,14 @@ class AptSourceTable:
         def __hash__(self):
             return hash((self.name, self.relative_order))
 
+    class IdGenerator:
+        def __init__(self) -> None:
+            self.counts: dict[str, int] = {}
+
+        def new(self, name: str):
+            self.counts[name] = self.counts.get(name, 0) + 1
+            return AptSourceTable.Id(name=name, relative_order=self.counts[name])
+
     def __init__(
         self,
         main_source: Path = SOURCES_LIST_MAIN_FILE_PATH,
@@ -153,14 +161,14 @@ class AptSourceTable:
     ) -> None:
         self.sources: list[Path] = sources
         self.main_source: Path = main_source
-        self.id_name_count: dict[str, int] = {}
         self.entries: dict[AptSourceTable.Id, AptSourceEntry] = {}
         self.locations: dict[AptSourceTable.Id, tuple[Path, Optional[int]]] = {}
+        self.id_generator: AptSourceTable.IdGenerator = AptSourceTable.IdGenerator()
 
     def load(self) -> None:
         self.entries.clear()
-        self.id_name_count.clear()
         self.locations.clear()
+        self.id_generator = AptSourceTable.IdGenerator()
         for file_path in self.sources:
             if file_path.name.split(".")[0] == AptSourceTable.Id.MAIN:
                 # NOTE: Ignore that
@@ -189,11 +197,7 @@ class AptSourceTable:
             if file_path
             else AptSourceTable.Id.DEFAULT
         )
-        self.id_name_count[name] = self.id_name_count.setdefault(name, 0) + 1
-        id = AptSourceTable.Id(
-            name=name,
-            relative_order=self.id_name_count[name],
-        )
+        id = self.id_generator.new(name)
         self.entries[id] = entity
         if file_path:
             self.locations[id] = (file_path, line_number)
