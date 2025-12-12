@@ -125,16 +125,70 @@ class AptSourceTable:
     class Exception(Exception):
         pass
 
+    class Id:
+        DEFAULT = "__other"
+        MAIN = "main"
+
+        def __init__(self, name: str, relative_order: int):
+            self.name: str = name
+            self.relative_order: int = relative_order
+
+        def to_string(self) -> str:
+            return f"{self.name}:{self.relative_order}"
+
+        def __eq__(self, other):
+            if not isinstance(other, AptSourceTable.Id):
+                return NotImplemented
+            return (
+                self.name == other.name and self.relative_order == other.relative_order
+            )
+
+        def __hash__(self):
+            return hash((self.name, self.relative_order))
+
     def __init__(self) -> None:
-        self.entries: dict[Path, dict[int, AptSourceEntry]] = {}
+        self.id_name_count: dict[str, int] = {}
+        self.entries: dict[AptSourceTable.Id, AptSourceEntry] = {}
+        self.locations: dict[AptSourceTable.Id, tuple[Path, int]] = {}
 
     def load(self) -> None:
         self.entries.clear()
+        self.id_name_count.clear()
+        self.locations.clear()
         for file_path in SOURCES_LIST_DIR_PATH.iterdir():
-            self.entries[file_path] = AptSourceTable.parse(file_path)
-        self.entries[SOURCES_LIST_FILE_PATH] = AptSourceTable.parse(
-            SOURCES_LIST_FILE_PATH
+            if file_path.name.split(".")[0] == AptSourceTable.Id.MAIN:
+                # NOTE: Ignore that
+                continue
+            for line_number, entity in AptSourceTable.parse(file_path).items():
+                self.add(entity=entity, file_path=file_path, line_number=line_number)
+        for line_number, entity in AptSourceTable.parse(SOURCES_LIST_FILE_PATH).items():
+            self.add(
+                entity=entity, file_path=SOURCES_LIST_FILE_PATH, line_number=line_number
+            )
+
+    def add(
+        self,
+        entity: AptSourceEntry,
+        file_path: Optional[Path] = None,
+        line_number: Optional[int] = None,
+    ):
+        name = (
+            (
+                AptSourceTable.Id.MAIN
+                if file_path == SOURCES_LIST_FILE_PATH
+                else file_path.name.split(".")[0]
+            )
+            if file_path
+            else AptSourceTable.Id.DEFAULT
         )
+        self.id_name_count[name] = self.id_name_count.setdefault(name, 0) + 1
+        id = AptSourceTable.Id(
+            name=name,
+            relative_order=self.id_name_count[name],
+        )
+        self.entries[id] = entity
+        if file_path and line_number:
+            self.locations[id] = (file_path, line_number)
 
     @staticmethod
     def parse(file_path: Path) -> dict[int, AptSourceEntry]:
