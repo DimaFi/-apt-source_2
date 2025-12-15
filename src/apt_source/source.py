@@ -252,7 +252,7 @@ class AptSourceTable:
     @staticmethod
     def parse(file_path: Path) -> dict[int, AptSourceEntry]:
         result: dict[int, AptSourceEntry] = {}
-        if file_path.suffix != ".list":
+        if not file_path.exists() or file_path.suffix != ".list":
             return result
 
         lines = file_path.read_text(encoding="utf-8").splitlines()
