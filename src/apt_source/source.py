@@ -20,8 +20,9 @@ import re
 from pathlib import Path
 from typing import Optional, Self
 
-SOURCES_LIST_MAIN_FILE_PATH = Path("/etc/apt/sources.list")
-SOURCES_LIST_EXTRA_FILE_PATHS = list(Path("/etc/apt/sources.list.d").glob("*.list"))
+SOURCES_LIST_FILE_NAME = "sources.list"
+SOURCES_LIST_DIR_NAME = SOURCES_LIST_FILE_NAME + ".d"
+DEFAULT_APT_DIR = Path("/etc/apt")
 
 REPO_PATTERN = re.compile(
     r"^\s*"
@@ -166,11 +167,9 @@ class AptSourceTable:
 
     def __init__(
         self,
-        main_source: Path = SOURCES_LIST_MAIN_FILE_PATH,
-        sources: list[Path] = SOURCES_LIST_EXTRA_FILE_PATHS,
+        apt_dir: Path = DEFAULT_APT_DIR,
     ) -> None:
-        self.sources: list[Path] = sources
-        self.main_source: Path = main_source
+        self.apt_dir: Path = apt_dir
         self.entries: dict[AptSourceTable.Id, AptSourceEntry] = {}
         self.locations: dict[AptSourceTable.Id, AptSourceFileData] = {}
         self.id_generator: AptSourceTable.IdGenerator = AptSourceTable.IdGenerator()
@@ -179,16 +178,17 @@ class AptSourceTable:
         self.entries.clear()
         self.locations.clear()
         self.id_generator = AptSourceTable.IdGenerator()
-        for file_path in self.sources:
+        for file_path in (self.apt_dir / SOURCES_LIST_DIR_NAME).glob("*.list"):
             if file_path.name.split(".")[0] == AptSourceTable.Id.MAIN:
                 # NOTE: Ignore that
                 continue
             for line_number, entity in AptSourceTable.parse(file_path).items():
                 self.add(entity=entity, file_path=file_path, line_number=line_number)
-        for line_number, entity in AptSourceTable.parse(self.main_source).items():
+        main_source_file = self.apt_dir / SOURCES_LIST_FILE_NAME
+        for line_number, entity in AptSourceTable.parse(main_source_file).items():
             self.add(
                 entity=entity,
-                file_path=self.main_source,
+                file_path=main_source_file,
                 line_number=line_number,
             )
 
@@ -201,7 +201,7 @@ class AptSourceTable:
         name = (
             (
                 AptSourceTable.Id.MAIN
-                if file_path == self.main_source
+                if file_path == self.apt_dir / SOURCES_LIST_FILE_NAME
                 else file_path.name.split(".")[0]
             )
             if file_path
@@ -282,6 +282,7 @@ class AptSourceTable:
         for id, _ in self.entries.items():
             if id in self.locations:
                 continue
-            result[self.main_source] = result.setdefault(self.main_source, [])
-            result[self.main_source].append((None, id))
+            file_path = self.apt_dir / SOURCES_LIST_FILE_NAME
+            result[file_path] = result.setdefault(file_path, [])
+            result[file_path].append((None, id))
         return result
