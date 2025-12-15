@@ -18,7 +18,7 @@
 
 import re
 from pathlib import Path
-from typing import Optional, Self
+from typing import Optional
 
 SOURCES_LIST_FILE_NAME = "sources.list"
 SOURCES_LIST_DIR_NAME = SOURCES_LIST_FILE_NAME + ".d"
