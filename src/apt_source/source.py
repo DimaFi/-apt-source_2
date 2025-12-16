@@ -30,7 +30,7 @@ REPO_PATTERN = re.compile(
     r"(rpm|rpm-dir|rpm-src|rpm-src-dir)"  # Type
     r"(\s+\[[A-Za-z0-9_-]+\])?"  # Sign (optional)
     r"\s+"
-    r"(https?|ftp|rsync|file)://[^\s]+"  # URI
+    r"(https?://|ftp://|rsync://|file:///)[^\s]+"  # URI
     r"\s+"
     r"([^\s]+)"  # Suite
     r"(\s+[^\s]+)+"  # Components (at least one)

@@ -8,12 +8,13 @@ import faker
 
 class AptSourceEntryProvider(BaseProvider):
     def apt_repo(self) -> AptSourceEntry:
+        dom = self.generator.domain_name()
         return AptSourceEntry(
             type=self.random_element(["rpm", "rpm-dir", "rpm-src", "rpm-src-dir"]),
             sign=f"{self.generator.word().replace('-', '').replace('_', '')}"
             if self.random_element([True, False])
             else None,
-            uri=f"{self.random_element(['http', 'https', 'ftp', 'rsync', 'file'])}://{self.generator.domain_name()}/{self.generator.word()}",
+            uri=f"{self.random_element([f'http://{dom}', f'https://{dom}', f'ftp://{dom}', f'rsync://{dom}', f'file:///{self.generator.word()}'])}/{self.generator.word()}",
             suite=f"{self.generator.word()}/{self.generator.word()}",
             components=self.generator.words(nb=random.randint(1, 3)),
             enabled=True,
