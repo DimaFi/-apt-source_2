@@ -197,25 +197,6 @@ class AptSourceTable:
             self._load_file(file_path)
         self._load_file(self.apt_dir / SOURCES_LIST_FILE_NAME)
 
-    def _load_file(self, file_path: Path) -> None:
-        for line_number, entity in AptSourceTable.parse(file_path).items():
-            file_data_replace = AptSourceFileData(
-                file_path,
-                line_number,
-                AptSourceFileData.ModificationStrategy.REPLACE,
-            )
-            self._register(entity=entity, file_data=file_data_replace)
-
-    def _register(self, entity: AptSourceEntry, file_data: AptSourceFileData):
-        name = (
-            AptSourceTable.Id.MAIN
-            if file_data.file == self.apt_dir / SOURCES_LIST_FILE_NAME
-            else file_data.file.name.split(".")[0]
-        )
-        id = self.id_generator.new(name)
-        self.entries[id] = entity
-        self.locations[id] = file_data
-
     def add(self, entity: AptSourceEntry):
         id = self.id_generator.new(AptSourceTable.Id.DEFAULT)
         self.entries[id] = entity
@@ -288,6 +269,25 @@ class AptSourceTable:
             except Exception:
                 continue
         return result
+
+    def _load_file(self, file_path: Path) -> None:
+        for line_number, entity in AptSourceTable.parse(file_path).items():
+            file_data_replace = AptSourceFileData(
+                file_path,
+                line_number,
+                AptSourceFileData.ModificationStrategy.REPLACE,
+            )
+            self._register(entity=entity, file_data=file_data_replace)
+
+    def _register(self, entity: AptSourceEntry, file_data: AptSourceFileData):
+        name = (
+            AptSourceTable.Id.MAIN
+            if file_data.file == self.apt_dir / SOURCES_LIST_FILE_NAME
+            else file_data.file.name.split(".")[0]
+        )
+        id = self.id_generator.new(name)
+        self.entries[id] = entity
+        self.locations[id] = file_data
 
     @staticmethod
     def _parse_line(line_number: int, line: str) -> AptSourceEntry:
