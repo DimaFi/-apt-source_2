@@ -204,24 +204,21 @@ class AptSourceTable:
                 line_number,
                 AptSourceFileData.ModificationStrategy.REPLACE,
             )
-            self.add(entity=entity, file_data=file_data_replace)
+            self._register(entity=entity, file_data=file_data_replace)
 
-    def add(
-        self, entity: AptSourceEntry, file_data: Optional[AptSourceFileData] = None
-    ):
+    def _register(self, entity: AptSourceEntry, file_data: AptSourceFileData):
         name = (
-            (
-                AptSourceTable.Id.MAIN
-                if file_data.file == self.apt_dir / SOURCES_LIST_FILE_NAME
-                else file_data.file.name.split(".")[0]
-            )
-            if file_data and file_data.file
-            else AptSourceTable.Id.DEFAULT
+            AptSourceTable.Id.MAIN
+            if file_data.file == self.apt_dir / SOURCES_LIST_FILE_NAME
+            else file_data.file.name.split(".")[0]
         )
         id = self.id_generator.new(name)
         self.entries[id] = entity
-        if file_data:
-            self.locations[id] = file_data
+        self.locations[id] = file_data
+
+    def add(self, entity: AptSourceEntry):
+        id = self.id_generator.new(AptSourceTable.Id.DEFAULT)
+        self.entries[id] = entity
 
     def remove(self, id: Id) -> None:
         self.entries.pop(id)
