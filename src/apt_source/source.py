@@ -252,8 +252,8 @@ class AptSourceTable:
                             f"The source '{path.as_posix()}' has been modified. The operation may not be safe."
                         )
 
-                    index = line - 1 if line else None
-                    if index and index < len(content) and file_data:
+                    index = line - 1 if line is not None else None
+                    if index is not None and index < len(content) and file_data:
                         if (
                             file_data.strategy
                             is AptSourceFileData.ModificationStrategy.REPLACE
