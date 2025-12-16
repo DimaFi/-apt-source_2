@@ -128,6 +128,35 @@ def fix_command(args: argparse.Namespace):
                 sys.exit(f"{e}")
 
 
+def toggle_helper(args: argparse.Namespace, value: bool):
+    table = AptSourceTable()
+    id = args.id.split(":")
+    try:
+        int(id[1])
+    except Exception:
+        sys.exit("Error: expected ID in format 'string:uint'")
+    table.load()
+
+    id = AptSourceTable.Id(id[0], int(id[1]))
+    result = table.get(id)
+    if not result:
+        sys.exit(f"Error: source with ID '{id.to_string()}' not found")
+
+    result.enabled = value
+    try:
+        table.save()
+    except Exception as e:
+        sys.exit(f"{e}")
+
+
+def enable_command(args: argparse.Namespace):
+    toggle_helper(args, True)
+
+
+def disable_command(args: argparse.Namespace):
+    toggle_helper(args, False)
+
+
 def main():
     setup_logging(ROOT_LOG_PATH if os.geteuid() == 0 else USER_LOG_PATH)
     logger = logging.getLogger(__name__)
@@ -159,6 +188,14 @@ def main():
 
     fix_parser = subparsers.add_parser("fix", help="Fix sources deleting invalid lines")
     fix_parser.set_defaults(function=fix_command)
+
+    enable_parser = subparsers.add_parser("enable", help="Enable source by ID")
+    enable_parser.add_argument("id", type=str, help="ID of source")
+    enable_parser.set_defaults(function=enable_command)
+
+    disable_parser = subparsers.add_parser("disable", help="Disable source by ID")
+    disable_parser.add_argument("id", type=str, help="ID of source")
+    disable_parser.set_defaults(function=disable_command)
 
     args = parser.parse_args()
     args.function(args)
