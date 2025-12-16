@@ -1,11 +1,17 @@
 from apt_source.logging import setup_logging
-from apt_source.source import AptSourceTable
+from apt_source.source import AptSourceTable, AptSourceEntry
 import logging
 from pathlib import Path
 import os
 import argparse
 import sys
 import tabulate
+from apt_source.source import (
+    SOURCES_LIST_DIR_NAME,
+    SOURCES_LIST_FILE_NAME,
+    DEFAULT_APT_DIR,
+)
+
 
 ROOT_LOG_PATH = Path("/var/log/apt-source/source.log")
 USER_LOG_PATH = Path.home() / ".local/share/apt-source/source.log"
@@ -94,6 +100,34 @@ def list_command(args: argparse.Namespace):
     print(tabulate.tabulate(entries, headers=header, tablefmt=format))
 
 
+def fix_command(args: argparse.Namespace):
+    if not (DEFAULT_APT_DIR / SOURCES_LIST_FILE_NAME).exists():
+        try:
+            (DEFAULT_APT_DIR / SOURCES_LIST_FILE_NAME).touch()
+        except Exception as e:
+            sys.exit(f"{e}")
+
+    for path in list((DEFAULT_APT_DIR / SOURCES_LIST_DIR_NAME).glob("*.list")) + [
+        (DEFAULT_APT_DIR / SOURCES_LIST_FILE_NAME)
+    ]:
+        content = path.read_text().splitlines()
+        needs_fix = False
+        for i in range(len(content)):
+            line = content[i].strip()
+            if not line or line.startswith("#"):
+                continue
+            try:
+                AptSourceEntry.from_string(line)
+            except Exception:
+                content[i] = ""
+                needs_fix = True
+        if needs_fix:
+            try:
+                path.write_text("\n".join(content))
+            except Exception as e:
+                sys.exit(f"{e}")
+
+
 def main():
     setup_logging(ROOT_LOG_PATH if os.geteuid() == 0 else USER_LOG_PATH)
     logger = logging.getLogger(__name__)
@@ -122,6 +156,9 @@ def main():
         help="Hide column",
     )
     list_parser.set_defaults(function=list_command)
+
+    fix_parser = subparsers.add_parser("fix", help="Fix sources deleting invalid lines")
+    fix_parser.set_defaults(function=fix_command)
 
     args = parser.parse_args()
     args.function(args)
