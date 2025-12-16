@@ -194,10 +194,10 @@ class AptSourceTable:
             if file_path.name.split(".")[0] == AptSourceTable.Id.MAIN:
                 # NOTE: Ignore that
                 continue
-            self.__load_file(file_path)
-        self.__load_file(self.apt_dir / SOURCES_LIST_FILE_NAME)
+            self._load_file(file_path)
+        self._load_file(self.apt_dir / SOURCES_LIST_FILE_NAME)
 
-    def __load_file(self, file_path: Path) -> None:
+    def _load_file(self, file_path: Path) -> None:
         for line_number, entity in AptSourceTable.parse(file_path).items():
             file_data_replace = AptSourceFileData(
                 file_path,
@@ -238,7 +238,7 @@ class AptSourceTable:
 
     # TODO: Atomicity must be ensured: implement atomic pattern
     def save(self) -> None:
-        for path, ids in self.__get_map_source_file_to_ids().items():
+        for path, ids in self._get_map_source_file_to_ids().items():
             mtime = path.stat().st_mtime
             with path.open("r+") as f:
                 content = f.readlines()
@@ -287,19 +287,19 @@ class AptSourceTable:
             if not lines[i].strip():
                 continue
             try:
-                result[i + 1] = AptSourceTable.__parse_line__(i + 1, lines[i])
+                result[i + 1] = AptSourceTable._parse_line(i + 1, lines[i])
             except Exception:
                 continue
         return result
 
     @staticmethod
-    def __parse_line__(line_number: int, line: str) -> AptSourceEntry:
+    def _parse_line(line_number: int, line: str) -> AptSourceEntry:
         try:
             return AptSourceEntry.from_string(line)
         except Exception as e:
             raise Exception(f"{line_number}: {e}")
 
-    def __get_map_source_file_to_ids(
+    def _get_map_source_file_to_ids(
         self,
     ) -> dict[Path, list[tuple[Optional[int], Id]]]:
         result: dict[Path, list[tuple[Optional[int], AptSourceTable.Id]]] = {}
