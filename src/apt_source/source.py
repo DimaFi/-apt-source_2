@@ -19,6 +19,7 @@
 import re
 from pathlib import Path
 from typing import Optional
+from enum import Enum
 
 SOURCES_LIST_FILE_NAME = "sources.list"
 SOURCES_LIST_DIR_NAME = SOURCES_LIST_FILE_NAME + ".d"
@@ -123,10 +124,21 @@ class AptSourceEntry:
 
 
 class AptSourceFileData:
-    def __init__(self, file: Path, line_number: Optional[int]):
+    class ModificationStrategy(Enum):
+        REPLACE = 0
+        INSERT_AFTER = 1
+        INSERT_BEFORE = 2
+
+    def __init__(
+        self,
+        file: Path,
+        line_number: Optional[int],
+        strategy: ModificationStrategy = ModificationStrategy.REPLACE,
+    ):
         self.file = file
         self.line_number = line_number
         self.mtime = file.stat().st_mtime
+        self.strategy: AptSourceFileData.ModificationStrategy = strategy
 
     def to_string(self) -> str:
         return f"{self.file}:{self.line_number}"
@@ -182,35 +194,34 @@ class AptSourceTable:
             if file_path.name.split(".")[0] == AptSourceTable.Id.MAIN:
                 # NOTE: Ignore that
                 continue
-            for line_number, entity in AptSourceTable.parse(file_path).items():
-                self.add(entity=entity, file_path=file_path, line_number=line_number)
-        main_source_file = self.apt_dir / SOURCES_LIST_FILE_NAME
-        for line_number, entity in AptSourceTable.parse(main_source_file).items():
-            self.add(
-                entity=entity,
-                file_path=main_source_file,
-                line_number=line_number,
+            self.__load_file(file_path)
+        self.__load_file(self.apt_dir / SOURCES_LIST_FILE_NAME)
+
+    def __load_file(self, file_path: Path) -> None:
+        for line_number, entity in AptSourceTable.parse(file_path).items():
+            file_data_replace = AptSourceFileData(
+                file_path,
+                line_number,
+                AptSourceFileData.ModificationStrategy.REPLACE,
             )
+            self.add(entity=entity, file_data=file_data_replace)
 
     def add(
-        self,
-        entity: AptSourceEntry,
-        file_path: Optional[Path] = None,
-        line_number: Optional[int] = None,
+        self, entity: AptSourceEntry, file_data: Optional[AptSourceFileData] = None
     ):
         name = (
             (
                 AptSourceTable.Id.MAIN
-                if file_path == self.apt_dir / SOURCES_LIST_FILE_NAME
-                else file_path.name.split(".")[0]
+                if file_data.file == self.apt_dir / SOURCES_LIST_FILE_NAME
+                else file_data.file.name.split(".")[0]
             )
-            if file_path
+            if file_data and file_data.file
             else AptSourceTable.Id.DEFAULT
         )
         id = self.id_generator.new(name)
         self.entries[id] = entity
-        if file_path:
-            self.locations[id] = AptSourceFileData(file_path, line_number)
+        if file_data:
+            self.locations[id] = file_data
 
     def remove(self, id: Id) -> None:
         self.entries.pop(id)
@@ -241,10 +252,26 @@ class AptSourceTable:
                             f"The source '{path.as_posix()}' has been modified. The operation may not be safe."
                         )
 
-                    if line and line <= len(content):
-                        content[line] = entry.to_string()
+                    index = line - 1 if line else None
+                    if index and index < len(content) and file_data:
+                        if (
+                            file_data.strategy
+                            is AptSourceFileData.ModificationStrategy.REPLACE
+                        ):
+                            content[index] = entry.to_string() + "\n"
+                        elif (
+                            index + 1 < len(content)
+                            and file_data.strategy
+                            is AptSourceFileData.ModificationStrategy.INSERT_AFTER
+                        ):
+                            content.insert(index + 1, entry.to_string() + "\n")
+                        elif (
+                            file_data.strategy
+                            is AptSourceFileData.ModificationStrategy.INSERT_BEFORE
+                        ):
+                            content.insert(index, entry.to_string() + "\n")
                     else:
-                        content.append(entry.to_string())
+                        content.append(entry.to_string() + "\n")
                 f.seek(0)
                 f.writelines(content)
                 f.truncate()
