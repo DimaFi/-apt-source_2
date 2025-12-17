@@ -173,6 +173,31 @@ def add_command(args: argparse.Namespace):
         sys.exit(f"{e}")
 
 
+def remove_command(args: argparse.Namespace):
+    id = args.source.split(":")
+    try:
+        int(id[1])
+    except Exception:
+        sys.exit("Error: expected ID in format 'string:uint'")
+    id = AptSourceTable.Id(id[0], int(id[1]))
+
+    table = AptSourceTable()
+    table.load()
+    result = table.get(id)
+    if not result:
+        sys.exit(f"Error: source with ID '{id.to_string()}' not found")
+
+    if id.name != AptSourceTable.Id.MAIN:
+        result.enabled = False
+    else:
+        table.remove(id)
+
+    try:
+        table.save()
+    except Exception as e:
+        sys.exit(f"{e}")
+
+
 def main():
     setup_logging(ROOT_LOG_PATH if os.geteuid() == 0 else USER_LOG_PATH)
     logger = logging.getLogger(__name__)
@@ -223,6 +248,13 @@ def main():
         "--enable", "-e", action="store_true", help="Enable new source"
     )
     add_parser.set_defaults(function=add_command)
+
+    remove_parser = subparsers.add_parser(
+        "remove", aliases=["rm"], help="Remove entry from main source file"
+    )
+    remove_parser.add_argument("source", type=str, help="source")
+    remove_parser.set_defaults(function=remove_command)
+
     args = parser.parse_args()
     args.function(args)
 
