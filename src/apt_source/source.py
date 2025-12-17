@@ -28,6 +28,7 @@ import re
 from pathlib import Path
 from typing import Optional
 from enum import Enum
+from dataclasses import dataclass
 
 SOURCES_LIST_FILE_NAME = "sources.list"
 SOURCES_LIST_DIR_NAME = SOURCES_LIST_FILE_NAME + ".d"
@@ -51,38 +52,19 @@ Expected format <type> [[<sign>]] <uri> <suite> <components...>.
 """
 
 
+@dataclass
 class Entry:
     """Represents a single APT repository entry."""
 
     class NotEntryException(Exception):
         pass
 
-    def __init__(
-        self,
-        type: str,
-        sign: Optional[str],
-        uri: str,
-        suite: str,
-        components: list[str],
-        enabled: bool,
-    ):
-        """
-        Initialize an APT repository entry.
-
-        Args:
-            type: Repository type (e.g. ``rpm``, ``rpm-src``).
-            sign: Optional repository signature identifier.
-            uri: Base URI of the repository.
-            suite: Distribution or suite name.
-            components: List of repository components.
-            enabled: Whether the entry is enabled (not commented out).
-        """
-        self.type = type
-        self.sign = sign
-        self.uri = uri
-        self.suite = suite
-        self.components = components
-        self.enabled = enabled
+    type: str
+    sign: Optional[str]
+    uri: str
+    suite: str
+    components: list[str]
+    enabled: bool
 
     @classmethod
     def from_string(cls, string: str):
