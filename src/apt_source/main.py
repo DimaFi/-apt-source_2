@@ -165,7 +165,9 @@ def main():
     parser = argparse.ArgumentParser()
     subparsers = parser.add_subparsers(title="commands", dest="command", required=True)
 
-    list_parser = subparsers.add_parser("list", help="List all repositories")
+    list_parser = subparsers.add_parser(
+        "list", aliases=["ls"], help="List all repositories"
+    )
     list_parser.add_argument(
         "--all", "-a", action="store_true", help="List inactive repositories too"
     )
