@@ -203,7 +203,6 @@ class AptSourceTable:
 
     def remove(self, id: Id) -> None:
         self.entries.pop(id)
-        self.locations.pop(id)
 
     def get(self, id: Id) -> Optional[AptSourceEntry]:
         return self.entries.get(id)
@@ -221,6 +220,11 @@ class AptSourceTable:
             with path.open("r+") as f:
                 content = f.readlines()
                 for line, id in ids:
+                    if not id:
+                        if line is not None and line <= len(content):
+                            content[line - 1] = ""
+                        continue
+
                     entry = self.entries.get(id)
                     if not entry:
                         continue
@@ -298,11 +302,13 @@ class AptSourceTable:
 
     def _get_map_source_file_to_ids(
         self,
-    ) -> dict[Path, list[tuple[Optional[int], Id]]]:
-        result: dict[Path, list[tuple[Optional[int], AptSourceTable.Id]]] = {}
+    ) -> dict[Path, list[tuple[Optional[int], Optional[Id]]]]:
+        result: dict[Path, list[tuple[Optional[int], Optional[AptSourceTable.Id]]]] = {}
         for id, file_data in self.locations.items():
             result[file_data.file] = result.setdefault(file_data.file, [])
-            result[file_data.file].append((file_data.line_number, id))
+            result[file_data.file].append(
+                (file_data.line_number, id if id in self.entries else None)
+            )
         for id, _ in self.entries.items():
             if id in self.locations:
                 continue
