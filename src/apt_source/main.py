@@ -157,6 +157,22 @@ def disable_command(args: argparse.Namespace):
     toggle_helper(args, False)
 
 
+def add_command(args: argparse.Namespace):
+    try:
+        entry = AptSourceEntry.from_string(args.source.strip())
+    except Exception as e:
+        sys.exit("Error: bad source format")
+
+    table = AptSourceTable()
+    table.load()
+    entry.enabled = args.enable
+    table.add(entry)
+    try:
+        table.save()
+    except Exception as e:
+        sys.exit(f"{e}")
+
+
 def main():
     setup_logging(ROOT_LOG_PATH if os.geteuid() == 0 else USER_LOG_PATH)
     logger = logging.getLogger(__name__)
@@ -199,6 +215,14 @@ def main():
     disable_parser.add_argument("id", type=str, help="ID of source")
     disable_parser.set_defaults(function=disable_command)
 
+    add_parser = subparsers.add_parser(
+        "add", help="Add new entry to main source file as disabled source"
+    )
+    add_parser.add_argument("source", type=str, help="source")
+    add_parser.add_argument(
+        "--enable", "-e", action="store_true", help="Enable new source"
+    )
+    add_parser.set_defaults(function=add_command)
     args = parser.parse_args()
     args.function(args)
 
