@@ -1,5 +1,5 @@
 from apt_source.logging import setup_logging
-from apt_source.source import AptSourceTable, AptSourceEntry
+from apt_source.source import Table, Entry
 import logging
 from pathlib import Path
 import os
@@ -41,7 +41,7 @@ class HideOptions:
 
 
 def list_command(args: argparse.Namespace):
-    table = AptSourceTable()
+    table = Table()
     try:
         table.load()
     except Exception as e:
@@ -117,7 +117,7 @@ def fix_command(args: argparse.Namespace):
             if not line or line.startswith("#"):
                 continue
             try:
-                AptSourceEntry.from_string(line)
+                Entry.from_string(line)
             except Exception:
                 content[i] = ""
                 needs_fix = True
@@ -129,7 +129,7 @@ def fix_command(args: argparse.Namespace):
 
 
 def toggle_helper(args: argparse.Namespace, value: bool):
-    table = AptSourceTable()
+    table = Table()
     id = args.id.split(":")
     try:
         int(id[1])
@@ -137,7 +137,7 @@ def toggle_helper(args: argparse.Namespace, value: bool):
         sys.exit("Error: expected ID in format 'string:uint'")
     table.load()
 
-    id = AptSourceTable.Id(id[0], int(id[1]))
+    id = Table.Id(id[0], int(id[1]))
     result = table.get(id)
     if not result:
         sys.exit(f"Error: source with ID '{id.to_string()}' not found")
@@ -159,11 +159,11 @@ def disable_command(args: argparse.Namespace):
 
 def add_command(args: argparse.Namespace):
     try:
-        entry = AptSourceEntry.from_string(args.source.strip())
+        entry = Entry.from_string(args.source.strip())
     except Exception as e:
         sys.exit("Error: bad source format")
 
-    table = AptSourceTable()
+    table = Table()
     table.load()
     entry.enabled = args.enable
     table.add(entry)
@@ -179,15 +179,15 @@ def remove_command(args: argparse.Namespace):
         int(id[1])
     except Exception:
         sys.exit("Error: expected ID in format 'string:uint'")
-    id = AptSourceTable.Id(id[0], int(id[1]))
+    id = Table.Id(id[0], int(id[1]))
 
-    table = AptSourceTable()
+    table = Table()
     table.load()
     result = table.get(id)
     if not result:
         sys.exit(f"Error: source with ID '{id.to_string()}' not found")
 
-    if id.name != AptSourceTable.Id.MAIN:
+    if id.name != Table.Id.MAIN:
         result.enabled = False
     else:
         table.remove(id)

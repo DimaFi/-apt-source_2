@@ -1,4 +1,4 @@
-from apt_source.source import AptSourceEntry
+from apt_source.source import Entry
 from tests.providers import AptSourceEntryProvider
 from faker import Faker
 import pytest
@@ -15,7 +15,7 @@ def test_parse_valid_repo():
         expected_object = f.apt_repo()
         expected_object.enabled = i % 2 == 0
 
-        got_object = AptSourceEntry.from_string(expected_object.to_string())
+        got_object = Entry.from_string(expected_object.to_string())
         assert got_object.__dict__ == expected_object.__dict__
 
 
@@ -40,7 +40,7 @@ def test_parse_invalid_repo(generator):
 
         try:
             with pytest.raises(Exception):
-                AptSourceEntry.from_string(invalid_string)
+                Entry.from_string(invalid_string)
         except:
             print(f"Input: {invalid_string}", file=sys.stderr)
             raise

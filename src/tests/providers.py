@@ -1,15 +1,15 @@
 from faker.providers import BaseProvider
 import random
 from apt_source import source
-from apt_source.source import AptSourceEntry
+from apt_source.source import Entry
 from pathlib import Path
 import faker
 
 
 class AptSourceEntryProvider(BaseProvider):
-    def apt_repo(self) -> AptSourceEntry:
+    def apt_repo(self) -> Entry:
         dom = self.generator.domain_name()
-        return AptSourceEntry(
+        return Entry(
             type=self.random_element(["rpm", "rpm-dir", "rpm-src", "rpm-src-dir"]),
             sign=f"{self.generator.word().replace('-', '').replace('_', '')}"
             if self.random_element([True, False])

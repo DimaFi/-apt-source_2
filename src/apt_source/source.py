@@ -38,7 +38,7 @@ REPO_PATTERN = re.compile(
 )
 
 
-class AptSourceEntry:
+class Entry:
     class NotEntryException(Exception):
         pass
 
@@ -68,9 +68,9 @@ class AptSourceEntry:
 
         if not REPO_PATTERN.fullmatch(string):
             if is_comment:
-                raise AptSourceEntry.NotEntryException("It is just a comment")
+                raise Entry.NotEntryException("It is just a comment")
             else:
-                raise AptSourceEntry.NotEntryException("Invalid repo line")
+                raise Entry.NotEntryException("Invalid repo line")
 
         result = string.split()
         is_signed = result[1].startswith("[") and result[1].endswith("]")
@@ -123,7 +123,7 @@ class AptSourceEntry:
         return " ".join(builder)
 
 
-class AptSourceFileData:
+class FileData:
     class ModificationStrategy(Enum):
         REPLACE = 0
         INSERT_AFTER = 1
@@ -138,13 +138,13 @@ class AptSourceFileData:
         self.file = file
         self.line_number = line_number
         self.mtime = file.stat().st_mtime
-        self.strategy: AptSourceFileData.ModificationStrategy = strategy
+        self.strategy: FileData.ModificationStrategy = strategy
 
     def to_string(self) -> str:
         return f"{self.file}:{self.line_number}"
 
 
-class AptSourceTable:
+class Table:
     class Exception(Exception):
         pass
 
@@ -160,7 +160,7 @@ class AptSourceTable:
             return f"{self.name}:{self.relative_order}"
 
         def __eq__(self, other):
-            if not isinstance(other, AptSourceTable.Id):
+            if not isinstance(other, Table.Id):
                 return NotImplemented
             return (
                 self.name == other.name and self.relative_order == other.relative_order
@@ -175,42 +175,42 @@ class AptSourceTable:
 
         def new(self, name: str):
             self.counts[name] = self.counts.get(name, 0) + 1
-            return AptSourceTable.Id(name=name, relative_order=self.counts[name])
+            return Table.Id(name=name, relative_order=self.counts[name])
 
     def __init__(
         self,
         apt_dir: Path = DEFAULT_APT_DIR,
     ) -> None:
         self.apt_dir: Path = apt_dir
-        self.entries: dict[AptSourceTable.Id, AptSourceEntry] = {}
-        self.locations: dict[AptSourceTable.Id, AptSourceFileData] = {}
-        self.id_generator: AptSourceTable.IdGenerator = AptSourceTable.IdGenerator()
+        self.entries: dict[Table.Id, Entry] = {}
+        self.locations: dict[Table.Id, FileData] = {}
+        self.id_generator: Table.IdGenerator = Table.IdGenerator()
 
     def load(self) -> None:
         self.entries.clear()
         self.locations.clear()
-        self.id_generator = AptSourceTable.IdGenerator()
+        self.id_generator = Table.IdGenerator()
         for file_path in (self.apt_dir / SOURCES_LIST_DIR_NAME).glob("*.list"):
-            if file_path.name.split(".")[0] == AptSourceTable.Id.MAIN:
+            if file_path.name.split(".")[0] == Table.Id.MAIN:
                 # NOTE: Ignore that
                 continue
             self._load_file(file_path)
         self._load_file(self.apt_dir / SOURCES_LIST_FILE_NAME)
 
-    def add(self, entity: AptSourceEntry):
-        id = self.id_generator.new(AptSourceTable.Id.DEFAULT)
+    def add(self, entity: Entry):
+        id = self.id_generator.new(Table.Id.DEFAULT)
         self.entries[id] = entity
 
     def remove(self, id: Id) -> None:
         self.entries.pop(id)
 
-    def get(self, id: Id) -> Optional[AptSourceEntry]:
+    def get(self, id: Id) -> Optional[Entry]:
         return self.entries.get(id)
 
-    def get_location(self, id: Id) -> Optional[AptSourceFileData]:
+    def get_location(self, id: Id) -> Optional[FileData]:
         return self.locations.get(id)
 
-    def list_all(self) -> dict[Id, AptSourceEntry]:
+    def list_all(self) -> dict[Id, Entry]:
         return self.entries
 
     # TODO: Atomicity must be ensured: implement atomic pattern
@@ -236,20 +236,17 @@ class AptSourceTable:
 
                     index = line - 1 if line is not None else None
                     if index is not None and index < len(content) and file_data:
-                        if (
-                            file_data.strategy
-                            is AptSourceFileData.ModificationStrategy.REPLACE
-                        ):
+                        if file_data.strategy is FileData.ModificationStrategy.REPLACE:
                             content[index] = entry.to_string() + "\n"
                         elif (
                             index + 1 < len(content)
                             and file_data.strategy
-                            is AptSourceFileData.ModificationStrategy.INSERT_AFTER
+                            is FileData.ModificationStrategy.INSERT_AFTER
                         ):
                             content.insert(index + 1, entry.to_string() + "\n")
                         elif (
                             file_data.strategy
-                            is AptSourceFileData.ModificationStrategy.INSERT_BEFORE
+                            is FileData.ModificationStrategy.INSERT_BEFORE
                         ):
                             content.insert(index, entry.to_string() + "\n")
                     else:
@@ -259,8 +256,8 @@ class AptSourceTable:
                 f.truncate()
 
     @staticmethod
-    def parse(file_path: Path) -> dict[int, AptSourceEntry]:
-        result: dict[int, AptSourceEntry] = {}
+    def parse(file_path: Path) -> dict[int, Entry]:
+        result: dict[int, Entry] = {}
         if not file_path.exists() or file_path.suffix != ".list":
             return result
 
@@ -269,23 +266,23 @@ class AptSourceTable:
             if not lines[i].strip():
                 continue
             try:
-                result[i + 1] = AptSourceTable._parse_line(i + 1, lines[i])
+                result[i + 1] = Table._parse_line(i + 1, lines[i])
             except Exception:
                 continue
         return result
 
     def _load_file(self, file_path: Path) -> None:
-        for line_number, entity in AptSourceTable.parse(file_path).items():
-            file_data_replace = AptSourceFileData(
+        for line_number, entity in Table.parse(file_path).items():
+            file_data_replace = FileData(
                 file_path,
                 line_number,
-                AptSourceFileData.ModificationStrategy.REPLACE,
+                FileData.ModificationStrategy.REPLACE,
             )
             self._register(entity=entity, file_data=file_data_replace)
 
-    def _register(self, entity: AptSourceEntry, file_data: AptSourceFileData):
+    def _register(self, entity: Entry, file_data: FileData):
         name = (
-            AptSourceTable.Id.MAIN
+            Table.Id.MAIN
             if file_data.file == self.apt_dir / SOURCES_LIST_FILE_NAME
             else file_data.file.name.split(".")[0]
         )
@@ -294,16 +291,16 @@ class AptSourceTable:
         self.locations[id] = file_data
 
     @staticmethod
-    def _parse_line(line_number: int, line: str) -> AptSourceEntry:
+    def _parse_line(line_number: int, line: str) -> Entry:
         try:
-            return AptSourceEntry.from_string(line)
+            return Entry.from_string(line)
         except Exception as e:
             raise Exception(f"{line_number}: {e}")
 
     def _get_map_source_file_to_ids(
         self,
     ) -> dict[Path, list[tuple[Optional[int], Optional[Id]]]]:
-        result: dict[Path, list[tuple[Optional[int], Optional[AptSourceTable.Id]]]] = {}
+        result: dict[Path, list[tuple[Optional[int], Optional[Table.Id]]]] = {}
         for id, file_data in self.locations.items():
             result[file_data.file] = result.setdefault(file_data.file, [])
             result[file_data.file].append(
