@@ -109,31 +109,6 @@ class Entry:
             not is_comment,
         )
 
-    # NOTE: What about sign? I just ignore it yet.
-    def __soft_eq__(self, other):
-        return (self.type, f"{self.uri}/{self.suite}") == (
-            other.type,
-            f"{other.uri}/{other.suite}",
-        )
-
-    def __eq__(self, other) -> bool:
-        return self.__soft_eq__(other) and set(self.components) == set(other.components)
-
-    def __lt__(self, other) -> bool:
-        return self.__soft_eq__(other) and set(self.components) < set(other.components)
-
-    def __le__(self, other) -> bool:
-        return self.__soft_eq__(other) and set(self.components) <= set(other.components)
-
-    def __gt__(self, other) -> bool:
-        return self.__soft_eq__(other) and set(self.components) > set(other.components)
-
-    def __ge__(self, other) -> bool:
-        return self.__soft_eq__(other) and set(self.components) >= set(other.components)
-
-    def __neq__(self, other) -> bool:
-        return not self.__eq__(other)
-
     def to_string(self) -> str:
         """
         Convert the entry back to its textual representation.
