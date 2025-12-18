@@ -201,6 +201,24 @@ def remove_command(args: argparse.Namespace):
         sys.exit(f"{e}")
 
 
+def show_command(args: argparse.Namespace):
+    table = Table()
+    table.load()
+    id, entry = find_helper(args.source, table)
+    result = [f"Type: {entry.type}"]
+    if entry.sign is not None:
+        result.append(f"Sign: {entry.sign}")
+    result += [
+        f"URI: {entry.uri}",
+        f"Suite: {entry.suite}",
+        f"Components: {', '.join(entry.components)}",
+    ]
+    loc = table.get_location(id)
+    if loc is not None:
+        result.append(f"File system: {loc.file}:{loc.line_number}")
+    print("\n".join(result))
+
+
 def main():
     setup_logging(ROOT_LOG_PATH if os.geteuid() == 0 else USER_LOG_PATH)
     logger = logging.getLogger(__name__)
@@ -257,6 +275,10 @@ def main():
     )
     remove_parser.add_argument("source", type=str, help="source")
     remove_parser.set_defaults(function=remove_command)
+
+    show_parser = subparsers.add_parser("show", help="Show entry metadata")
+    show_parser.add_argument("source", type=str, help="source")
+    show_parser.set_defaults(function=show_command)
 
     args = parser.parse_args()
     args.function(args)
