@@ -1,3 +1,4 @@
+from apt_source import source
 from apt_source.logging import setup_logging
 from apt_source.source import Table, Entry
 import logging
@@ -17,6 +18,10 @@ ROOT_LOG_PATH = Path("/var/log/apt-source/source.log")
 USER_LOG_PATH = Path.home() / ".local/share/apt-source/source.log"
 
 FORMAT_ALIASES = {"frameless": "plain", "table": "github", "raw": None}
+
+
+def slice_hash(hash: str) -> str:
+    return hash[:5]
 
 
 class HideOptions:
@@ -57,7 +62,7 @@ def list_command(args: argparse.Namespace):
                 entries.append(
                     [entry.to_string()]
                     if hide_opts.id
-                    else [entry.to_string(), f"# {id.to_string()}"]
+                    else [entry.to_string(), f"# {slice_hash(id)}"]
                 )
         print(tabulate.tabulate(entries, tablefmt="plain"))
         return
@@ -83,7 +88,7 @@ def list_command(args: argparse.Namespace):
             continue
         entry_list = []
         if not hide_opts.id:
-            entry_list.append(id.to_string())
+            entry_list.append(slice_hash(id))
         if not hide_opts.type:
             entry_list.append(entry.type)
         if not hide_opts.sign:
@@ -128,21 +133,25 @@ def fix_command(args: argparse.Namespace):
                 sys.exit(f"{e}")
 
 
+def find_helper(prefix_id: str, table):
+    results = [
+        (id, entry)
+        for id, entry in table.list_all().items()
+        if id.startswith(prefix_id)
+    ]
+    if len(results) == 0:
+        sys.exit(f"Error: source with prefix ID '{prefix_id}' not found")
+    elif len(results) > 1:
+        sys.exit(f"Error: ambiguous prefix '{prefix_id}'")
+    return results[0]
+
+
 def toggle_helper(args: argparse.Namespace, value: bool):
     table = Table()
-    id = args.id.split(":")
-    try:
-        int(id[1])
-    except Exception:
-        sys.exit("Error: expected ID in format 'string:uint'")
     table.load()
 
-    id = Table.Id(id[0], int(id[1]))
-    result = table.get(id)
-    if not result:
-        sys.exit(f"Error: source with ID '{id.to_string()}' not found")
-
-    result.enabled = value
+    _, entry = find_helper(args.id, table)
+    entry.enabled = value
     try:
         table.save()
     except Exception as e:
@@ -174,23 +183,17 @@ def add_command(args: argparse.Namespace):
 
 
 def remove_command(args: argparse.Namespace):
-    id = args.source.split(":")
-    try:
-        int(id[1])
-    except Exception:
-        sys.exit("Error: expected ID in format 'string:uint'")
-    id = Table.Id(id[0], int(id[1]))
-
     table = Table()
     table.load()
-    result = table.get(id)
-    if not result:
-        sys.exit(f"Error: source with ID '{id.to_string()}' not found")
-
-    if id.name != Table.Id.MAIN:
-        result.enabled = False
+    id, entry = find_helper(args.source, table)
+    loc = table.get_location(id)
+    if loc is not None:
+        if loc.file.name == source.SOURCES_LIST_FILE_NAME:
+            table.remove(id)
+        else:
+            entry.enabled = False
     else:
-        table.remove(id)
+        entry.enabled = False
 
     try:
         table.save()

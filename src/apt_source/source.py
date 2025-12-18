@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Optional
 from enum import Enum
 from dataclasses import dataclass
+import hashlib
 
 SOURCES_LIST_FILE_NAME = "sources.list"
 SOURCES_LIST_DIR_NAME = SOURCES_LIST_FILE_NAME + ".d"
@@ -185,63 +186,13 @@ class Table:
     class Exception(Exception):
         pass
 
-    class Id:
-        """
-        User-facing identifier of a repository entry.
-
-        IDs consist of a name (usually derived from the source file)
-        and a relative order within that group.
-        """
-
-        DEFAULT = "__other"
-        """Identifier name for entries not associated with a file."""
-
-        MAIN = "main"
-        """Identifier name for entries from the main sources.list file."""
-
-        def __init__(self, name: str, relative_order: int):
-            self.name: str = name
-            self.relative_order: int = relative_order
-
-        def to_string(self) -> str:
-            """
-            Convert the ID to its string representation.
-
-            Returns:
-                str: ID in ``name:order`` format.
-            """
-
-            return f"{self.name}:{self.relative_order}"
-
-        def __eq__(self, other):
-            if not isinstance(other, Table.Id):
-                return NotImplemented
-            return (
-                self.name == other.name and self.relative_order == other.relative_order
-            )
-
-        def __hash__(self):
-            return hash((self.name, self.relative_order))
-
     class IdGenerator:
-        """Generates sequential IDs grouped by name."""
+        """Generates hash as identifier"""
 
-        def __init__(self) -> None:
-            self.counts: dict[str, int] = {}
-
-        def new(self, name: str):
-            """
-            Generate a new ID for the given name.
-
-            Args:
-                name: ID group name.
-
-            Returns:
-                Table.Id: Newly generated ID.
-            """
-
-            self.counts[name] = self.counts.get(name, 0) + 1
-            return Table.Id(name=name, relative_order=self.counts[name])
+        def hash(self, entry: Entry) -> str:
+            return hashlib.sha256(
+                f"{entry.type}|{entry.uri}|{entry.suite}|{','.join(entry.components)}".encode()
+            ).hexdigest()
 
     def __init__(
         self,
@@ -255,8 +206,8 @@ class Table:
         """
 
         self.apt_dir: Path = apt_dir
-        self.entries: dict[Table.Id, Entry] = {}
-        self.locations: dict[Table.Id, FileData] = {}
+        self.entries: dict[str, Entry] = {}
+        self.locations: dict[str, FileData] = {}
         self.id_generator: Table.IdGenerator = Table.IdGenerator()
 
     def load(self) -> None:
@@ -271,9 +222,6 @@ class Table:
         self.locations.clear()
         self.id_generator = Table.IdGenerator()
         for file_path in (self.apt_dir / SOURCES_LIST_DIR_NAME).glob("*.list"):
-            if file_path.name.split(".")[0] == Table.Id.MAIN:
-                # NOTE: Ignore that
-                continue
             self._load_file(file_path)
         self._load_file(self.apt_dir / SOURCES_LIST_FILE_NAME)
 
@@ -285,10 +233,10 @@ class Table:
             entity: Repository entry to add.
         """
 
-        id = self.id_generator.new(Table.Id.DEFAULT)
+        id = self.id_generator.hash(entity)
         self.entries[id] = entity
 
-    def remove(self, id: Id) -> None:
+    def remove(self, id: str) -> None:
         """
         Remove an entry by ID.
 
@@ -298,7 +246,7 @@ class Table:
 
         self.entries.pop(id)
 
-    def get(self, id: Id) -> Optional[Entry]:
+    def get(self, id: str) -> Optional[Entry]:
         """
         Retrieve an entry by ID.
 
@@ -311,10 +259,10 @@ class Table:
 
         return self.entries.get(id)
 
-    def get_location(self, id: Id) -> Optional[FileData]:
+    def get_location(self, id: str) -> Optional[FileData]:
         return self.locations.get(id)
 
-    def list_all(self) -> dict[Id, Entry]:
+    def list_all(self) -> dict[str, Entry]:
         return self.entries
 
     # TODO: Atomicity must be ensured: implement atomic pattern
@@ -407,12 +355,7 @@ class Table:
             self._register(entity=entity, file_data=file_data_replace)
 
     def _register(self, entity: Entry, file_data: FileData):
-        name = (
-            Table.Id.MAIN
-            if file_data.file == self.apt_dir / SOURCES_LIST_FILE_NAME
-            else file_data.file.name.split(".")[0]
-        )
-        id = self.id_generator.new(name)
+        id = self.id_generator.hash(entity)
         self.entries[id] = entity
         self.locations[id] = file_data
 
@@ -425,8 +368,8 @@ class Table:
 
     def _get_map_source_file_to_ids(
         self,
-    ) -> dict[Path, list[tuple[Optional[int], Optional[Id]]]]:
-        result: dict[Path, list[tuple[Optional[int], Optional[Table.Id]]]] = {}
+    ) -> dict[Path, list[tuple[Optional[int], Optional[str]]]]:
+        result: dict[Path, list[tuple[Optional[int], Optional[str]]]] = {}
         for id, file_data in self.locations.items():
             result[file_data.file] = result.setdefault(file_data.file, [])
             result[file_data.file].append(
