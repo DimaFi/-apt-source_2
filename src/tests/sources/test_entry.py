@@ -7,7 +7,7 @@ import sys
 ITER_COUNT = 100
 
 
-def test_parse_valid_repo():
+def test_parse_valid():
     f = Faker()
     f.add_provider(Provider)
 
@@ -31,7 +31,7 @@ def test_parse_valid_repo():
         "invalid_broken_brackets",
     ],
 )
-def test_parse_invalid_repo(generator):
+def test_parse_invalid(generator):
     f = Faker()
     f.add_provider(Provider)
 
