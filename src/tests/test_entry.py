@@ -1,5 +1,5 @@
 from apt_source.sources import Entry
-from tests.providers import AptSourceEntryProvider
+from tests.providers.sources import AptSourceEntryProvider
 from faker import Faker
 import pytest
 import sys
