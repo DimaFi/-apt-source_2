@@ -11,7 +11,7 @@ from apt_source.sources.table import (
     SOURCES_LIST_FILE_NAME,
     DEFAULT_APT_DIR,
 )
-
+from apt_source import vendors
 
 ROOT_LOG_PATH = Path("/var/log/apt-source/source.log")
 USER_LOG_PATH = Path.home() / ".local/share/apt-source/source.log"
@@ -207,6 +207,16 @@ def show_command(args: argparse.Namespace):
     result = [f"Type: {entry.type}"]
     if entry.sign is not None:
         result.append(f"Sign: {entry.sign}")
+        try:
+            vendor_table = vendors.Table()
+            vendor_table.load()
+            vendor_entry = vendor_table.get(entry.sign)
+            if vendor_entry:
+                result.append(f"- Fingerprint: {vendor_entry.fingerprint}")
+                result.append(f"- Name: {vendor_entry.name}")
+        except Exception:
+            pass
+
     result += [
         f"URI: {entry.uri}",
         f"Suite: {entry.suite}",
