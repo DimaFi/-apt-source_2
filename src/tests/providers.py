@@ -1,7 +1,7 @@
 from faker.providers import BaseProvider
 import random
-from apt_source import source
-from apt_source.source import Entry
+from apt_source import sources
+from apt_source.sources import Entry
 from pathlib import Path
 import faker
 
@@ -102,7 +102,7 @@ class AptSourceFileProvider(BaseProvider):
         result = top_dir / "apt"
         result.mkdir()
 
-        (result / source.SOURCES_LIST_FILE_NAME).write_text(
+        (result / sources.table.SOURCES_LIST_FILE_NAME).write_text(
             self.apt_source_content(
                 valid_ratio=valid_ratio,
                 comment_ratio=comment_ratio,
@@ -111,7 +111,7 @@ class AptSourceFileProvider(BaseProvider):
             )
         )
 
-        extra_dir = result / source.SOURCES_LIST_DIR_NAME
+        extra_dir = result / sources.table.SOURCES_LIST_DIR_NAME
         files_count = random.randint(min_extra_files, max_extra_files)
         if files_count > 0:
             extra_dir.mkdir()

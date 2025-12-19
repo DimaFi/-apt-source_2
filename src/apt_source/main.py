@@ -1,13 +1,12 @@
-from apt_source import source
 from apt_source.logging import setup_logging
-from apt_source.source import Table, Entry
+from apt_source.sources import Table, Entry
 import logging
 from pathlib import Path
 import os
 import argparse
 import sys
 import tabulate
-from apt_source.source import (
+from apt_source.sources.table import (
     SOURCES_LIST_DIR_NAME,
     SOURCES_LIST_FILE_NAME,
     DEFAULT_APT_DIR,
@@ -188,7 +187,7 @@ def remove_command(args: argparse.Namespace):
     id, entry = find_helper(args.source, table)
     loc = table.get_location(id)
     if loc is not None:
-        if loc.file.name == source.SOURCES_LIST_FILE_NAME:
+        if loc.file.name == SOURCES_LIST_FILE_NAME:
             table.remove(id)
         else:
             entry.enabled = False
