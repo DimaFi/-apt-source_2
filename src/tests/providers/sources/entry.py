@@ -3,8 +3,8 @@ import random
 from apt_source.sources import Entry
 
 
-class AptSourceEntryProvider(BaseProvider):
-    def apt_repo(self) -> Entry:
+class Provider(BaseProvider):
+    def valid(self) -> Entry:
         dom = self.generator.domain_name()
         return Entry(
             type=self.random_element(["rpm", "rpm-dir", "rpm-src", "rpm-src-dir"]),
@@ -17,27 +17,27 @@ class AptSourceEntryProvider(BaseProvider):
             enabled=True,
         )
 
-    def apt_repo_invalid_bad_type(self) -> str:
-        return self.apt_repo().to_string().replace("rpm", "rpmm", 1)
+    def invalid_bad_type(self) -> str:
+        return self.valid().to_string().replace("rpm", "rpmm", 1)
 
-    def apt_repo_invalid_bad_sign(self) -> str:
-        obj = self.apt_repo()
+    def invalid_bad_sign(self) -> str:
+        obj = self.valid()
         if not obj.sign:
             obj.sign = self.generator.word().replace("-", "").replace("_", "")
         return obj.to_string().replace("[", "[bad ").replace("]", "")
 
-    def apt_repo_invalid_missing_url(self) -> str:
-        obj = self.apt_repo()
+    def invalid_missing_url(self) -> str:
+        obj = self.valid()
         obj.uri = ""
         return obj.to_string()
 
-    def apt_repo_invalid_missing_components(self) -> str:
-        obj = self.apt_repo()
+    def invalid_missing_components(self) -> str:
+        obj = self.valid()
         obj.components.clear()
         return obj.to_string()
 
-    def apt_repo_invalid_broken_protocol(self) -> str:
-        obj = self.apt_repo()
+    def invalid_broken_protocol(self) -> str:
+        obj = self.valid()
         obj.uri = (
             obj.uri.replace("http://", "htp://")
             .replace("https://", "hxxp://")
@@ -47,11 +47,11 @@ class AptSourceEntryProvider(BaseProvider):
         )
         return obj.to_string()
 
-    def apt_repo_invalid_missing_protocol(self) -> str:
-        return self.apt_repo().to_string().replace("://", ":/")
+    def invalid_missing_protocol(self) -> str:
+        return self.valid().to_string().replace("://", ":/")
 
-    def apt_repo_invalid_broken_brackets(self) -> str:
-        obj = self.apt_repo()
+    def invalid_broken_brackets(self) -> str:
+        obj = self.valid()
         if not obj.sign:
             obj.sign = self.generator.word().replace("-", "").replace("_", "")
         return obj.to_string().replace("[", "").replace("]", "")

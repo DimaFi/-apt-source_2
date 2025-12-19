@@ -3,11 +3,11 @@ import random
 from apt_source import sources
 from pathlib import Path
 import faker
-from .entry import AptSourceEntryProvider
+from .entry import Provider as EntryProvider
 
 
-class AptSourceFileProvider(BaseProvider):
-    def apt_source_content(
+class Provider(BaseProvider):
+    def content(
         self,
         *,
         valid_ratio: float = 0.9,
@@ -19,22 +19,22 @@ class AptSourceFileProvider(BaseProvider):
         lines = []
 
         entry_faker = faker.Faker()
-        entry_faker.add_provider(AptSourceEntryProvider)
+        entry_faker.add_provider(EntryProvider)
 
         for _ in range(lines_count):
             rand = random.random()
             if rand < comment_ratio:
                 lines.append(f"# {' '.join(self.generator.words())}")
             elif random.random() < valid_ratio:
-                obj = entry_faker.apt_repo()
+                obj = entry_faker.valid()
                 lines.append(obj.to_string())
             else:
-                line = entry_faker.apt_repo_invalid_broken_brackets()
+                line = entry_faker.invalid_broken_brackets()
                 lines.append(line)
 
         return "\n".join(lines) + "\n"
 
-    def apt_dir(
+    def conf_dir(
         self,
         *,
         top_dir: Path,
@@ -49,7 +49,7 @@ class AptSourceFileProvider(BaseProvider):
         result.mkdir()
 
         (result / sources.table.SOURCES_LIST_FILE_NAME).write_text(
-            self.apt_source_content(
+            self.content(
                 valid_ratio=valid_ratio,
                 comment_ratio=comment_ratio,
                 min_lines=min_lines,
@@ -64,7 +64,7 @@ class AptSourceFileProvider(BaseProvider):
         for _ in range(files_count):
             file_path = extra_dir / f"{self.generator.word()}.list"
             file_path.write_text(
-                self.apt_source_content(
+                self.content(
                     valid_ratio=valid_ratio,
                     comment_ratio=comment_ratio,
                     min_lines=min_lines,

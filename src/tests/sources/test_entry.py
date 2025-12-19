@@ -1,5 +1,5 @@
 from apt_source.sources import Entry
-from tests.providers.sources import AptSourceEntryProvider
+from tests.providers.sources.entry import Provider
 from faker import Faker
 import pytest
 import sys
@@ -9,10 +9,10 @@ ITER_COUNT = 100
 
 def test_parse_valid_repo():
     f = Faker()
-    f.add_provider(AptSourceEntryProvider)
+    f.add_provider(Provider)
 
     for i in range(ITER_COUNT):
-        expected_object = f.apt_repo()
+        expected_object = f.valid()
         expected_object.enabled = i % 2 == 0
 
         got_object = Entry.from_string(expected_object.to_string())
@@ -22,18 +22,18 @@ def test_parse_valid_repo():
 @pytest.mark.parametrize(
     "generator",
     [
-        "apt_repo_invalid_bad_type",
-        "apt_repo_invalid_bad_sign",
-        "apt_repo_invalid_missing_url",
-        "apt_repo_invalid_missing_components",
-        "apt_repo_invalid_missing_protocol",
-        "apt_repo_invalid_broken_protocol",
-        "apt_repo_invalid_broken_brackets",
+        "invalid_bad_type",
+        "invalid_bad_sign",
+        "invalid_missing_url",
+        "invalid_missing_components",
+        "invalid_missing_protocol",
+        "invalid_broken_protocol",
+        "invalid_broken_brackets",
     ],
 )
 def test_parse_invalid_repo(generator):
     f = Faker()
-    f.add_provider(AptSourceEntryProvider)
+    f.add_provider(Provider)
 
     for _ in range(ITER_COUNT):
         invalid_string = getattr(f, generator)()
