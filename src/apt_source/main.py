@@ -1,4 +1,3 @@
-from apt_source.logging import setup_logging
 from apt_source.sources import Table, Entry
 import logging
 from pathlib import Path
@@ -229,10 +228,6 @@ def show_command(args: argparse.Namespace):
 
 
 def main():
-    setup_logging(ROOT_LOG_PATH if os.geteuid() == 0 else USER_LOG_PATH)
-    logger = logging.getLogger(__name__)
-    logger.info(f"Process started: {os.getpid()}")
-
     parser = argparse.ArgumentParser()
     subparsers = parser.add_subparsers(title="commands", dest="command", required=True)
 
