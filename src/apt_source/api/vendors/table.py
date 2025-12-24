@@ -52,10 +52,10 @@ class Table:
             self._register(
                 entity=Entry(
                     key_type="simple-key",
-                    vendor_id=obj["vendor_id"],
-                    fingerprint=obj["fingerprint"],
-                    group=obj.get("group"),
-                    name=obj["name"],
+                    id=obj["ID"],
+                    fingerprint=obj["Fingerprint"],
+                    group=obj.get("Group"),
+                    name=obj["Name"],
                 )
             )
 
@@ -76,4 +76,4 @@ class Table:
         return self.entries
 
     def _register(self, entity: Entry):
-        self.entries[entity.vendor_id] = entity
+        self.entries[entity.id] = entity

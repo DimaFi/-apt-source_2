@@ -26,7 +26,7 @@ class Entry:
     """Represents a single APT vendor entry."""
 
     key_type: str
-    vendor_id: str
+    id: str
     fingerprint: str
     name: str
     group: Optional[str]
@@ -39,7 +39,7 @@ class Entry:
         obj = objects[0]
         return cls(
             key_type="simple-key",
-            vendor_id=obj["vendor_id"],
+            id=obj["vendor_id"],
             fingerprint=obj["fingerprint"],
             group=obj.get("group"),
             name=obj["name"],
@@ -52,7 +52,7 @@ class Entry:
         Returns:
             str: Repository entry formatted for a ``.list`` file.
         """
-        heading = f'{self.key_type} "{self.vendor_id}"'
+        heading = f'{self.key_type} "{self.id}"'
         fingerprint = f'Fingerprint "{self.fingerprint}"'
         name = f'Name "{self.name}"'
         body = [fingerprint, name, ""]

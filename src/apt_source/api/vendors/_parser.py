@@ -192,8 +192,8 @@ class Parser:
             )
 
         return {
-            "vendor_id": str(vendor_token.value),
-            "fingerprint": fingerprint,
-            "group": group,
-            "name": name,
+            "ID": str(vendor_token.value),
+            "Fingerprint": fingerprint,
+            "Group": group,
+            "Name": name,
         }
