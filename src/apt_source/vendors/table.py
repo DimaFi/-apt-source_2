@@ -16,14 +16,10 @@
 # Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA.
 #
 
-from pathlib import Path
-from typing import Optional
 from .entry import Entry
 from ._parser import Parser
 
-VENDORS_LIST_FILE_NAME = "vendors.list"
-VENDORS_LIST_DIR_NAME = VENDORS_LIST_FILE_NAME + ".d"
-DEFAULT_APT_DIR = Path("/etc/apt")
+from typing import Optional
 
 
 class Table:
@@ -35,7 +31,6 @@ class Table:
 
     def __init__(
         self,
-        apt_dir: Path = DEFAULT_APT_DIR,
     ) -> None:
         """
         Initialize the table.
@@ -44,21 +39,25 @@ class Table:
             apt_dir: Path to the APT configuration directory.
         """
 
-        self.apt_dir: Path = apt_dir
         self.entries: dict[str, Entry] = {}
 
-    def load(self) -> None:
+    def loads(self, string: str) -> None:
         """
-        Load repository entries from file system.
-
-        Parses ``vendors.list`` and all ``vendors.list.d/*.list`` files
-        and registers all valid entries.
+        Load entries from the string in vendors.list format.
         """
 
         self.entries.clear()
-        for file_path in (self.apt_dir / VENDORS_LIST_DIR_NAME).glob("*.list"):
-            self._load_file(file_path)
-        self._load_file(self.apt_dir / VENDORS_LIST_FILE_NAME)
+        objects = Parser(string).parse()
+        for obj in objects:
+            self._register(
+                entity=Entry(
+                    key_type="simple-key",
+                    vendor_id=obj["vendor_id"],
+                    fingerprint=obj["fingerprint"],
+                    group=obj.get("group"),
+                    name=obj["name"],
+                )
+            )
 
     def get(self, id: str) -> Optional[Entry]:
         """
@@ -75,19 +74,6 @@ class Table:
 
     def list_all(self) -> dict[str, Entry]:
         return self.entries
-
-    def _load_file(self, file_path: Path) -> None:
-        objects = Parser(file_path.read_text()).parse()
-        for obj in objects:
-            self._register(
-                entity=Entry(
-                    key_type="simple-key",
-                    vendor_id=obj["vendor_id"],
-                    fingerprint=obj["fingerprint"],
-                    group=obj.get("group"),
-                    name=obj["name"],
-                )
-            )
 
     def _register(self, entity: Entry):
         self.entries[entity.vendor_id] = entity

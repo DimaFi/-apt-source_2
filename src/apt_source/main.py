@@ -1,16 +1,15 @@
-from apt_source.sources import Table, Entry
-import logging
 from pathlib import Path
-import os
 import argparse
 import sys
 import tabulate
-from apt_source.sources.table import (
+from apt_source.database import (
     SOURCES_LIST_DIR_NAME,
     SOURCES_LIST_FILE_NAME,
     DEFAULT_APT_DIR,
 )
-from apt_source import vendors
+from apt_source.database import Database
+import apt_source.sources
+import apt_source.vendors
 
 ROOT_LOG_PATH = Path("/var/log/apt-source/source.log")
 USER_LOG_PATH = Path.home() / ".local/share/apt-source/source.log"
@@ -44,24 +43,25 @@ class HideOptions:
 
 
 def list_command(args: argparse.Namespace):
-    table = Table()
+    data = Database()
     try:
-        table.load()
+        data.load()
     except Exception as e:
         sys.exit(f"error: error loading the list of sources: {str(e)}")
 
     hide_opts = HideOptions.parse(args.hide)
 
-    format = FORMAT_ALIASES[args.format]
+    format = FORMAT_ALIASES.get(args.format, None)
     if not format:
         entries: list[list[str]] = []
-        for id, entry in table.list_all().items():
-            if entry.enabled or args.all:
-                entries.append(
-                    [entry.to_string()]
-                    if hide_opts.id
-                    else [entry.to_string(), f"# {slice_hash(id)}"]
-                )
+        for table in data.list_source_tables().values():
+            for id, entry in table.list_all().items():
+                if entry.enabled or args.all:
+                    entries.append(
+                        [entry.to_string()]
+                        if hide_opts.id
+                        else [entry.to_string(), f"# {slice_hash(id)}"]
+                    )
         print(tabulate.tabulate(entries, tablefmt="plain"))
         return
 
@@ -81,25 +81,26 @@ def list_command(args: argparse.Namespace):
     entries: list[list[str]] = []
     if args.all:
         header.append("Enabled")
-    for id, entry in table.list_all().items():
-        if not (args.all or entry.enabled):
-            continue
-        entry_list = []
-        if not hide_opts.id:
-            entry_list.append(slice_hash(id))
-        if not hide_opts.type:
-            entry_list.append(entry.type)
-        if not hide_opts.sign:
-            entry_list.append(entry.sign if entry.sign else "")
-        if not hide_opts.uri:
-            entry_list.append(entry.uri)
-        if not hide_opts.suite:
-            entry_list.append(entry.suite)
-        if not hide_opts.components:
-            entry_list.append(", ".join(entry.components))
-        if args.all:
-            entry_list.append("True" if entry.enabled else "False")
-        entries.append(entry_list)
+    for table in data.list_source_tables().values():
+        for id, entry in table.list_all().items():
+            if not (args.all or entry.enabled):
+                continue
+            entry_list = []
+            if not hide_opts.id:
+                entry_list.append(slice_hash(id))
+            if not hide_opts.type:
+                entry_list.append(entry.type)
+            if not hide_opts.sign:
+                entry_list.append(entry.sign if entry.sign else "")
+            if not hide_opts.uri:
+                entry_list.append(entry.uri)
+            if not hide_opts.suite:
+                entry_list.append(entry.suite)
+            if not hide_opts.components:
+                entry_list.append(", ".join(entry.components))
+            if args.all:
+                entry_list.append("True" if entry.enabled else "False")
+            entries.append(entry_list)
     print(tabulate.tabulate(entries, headers=header, tablefmt=format))
 
 
@@ -120,7 +121,7 @@ def fix_command(args: argparse.Namespace):
             if not line or line.startswith("#"):
                 continue
             try:
-                Entry.from_string(line)
+                apt_source.sources.Entry.from_string(line)
             except Exception:
                 content[i] = ""
                 needs_fix = True
@@ -131,12 +132,16 @@ def fix_command(args: argparse.Namespace):
                 sys.exit(f"{e}")
 
 
-def find_helper(prefix_id: str, table):
-    results = [
-        (id, entry)
-        for id, entry in table.list_all().items()
-        if id.startswith(prefix_id)
-    ]
+def find_helper(
+    prefix_id: str, data: Database
+) -> tuple[Path, apt_source.sources.Table, str, apt_source.sources.Entry]:
+    results = []
+    for path, table in data.list_source_tables().items():
+        results += [
+            (path, table, id, entry)
+            for id, entry in table.list_all().items()
+            if id.startswith(prefix_id)
+        ]
     if len(results) == 0:
         sys.exit(f"Error: source with prefix ID '{prefix_id}' not found")
     elif len(results) > 1:
@@ -145,13 +150,13 @@ def find_helper(prefix_id: str, table):
 
 
 def toggle_helper(args: argparse.Namespace, value: bool):
-    table = Table()
-    table.load()
+    data = Database()
+    data.load()
 
-    _, entry = find_helper(args.id, table)
+    _, _, _, entry = find_helper(args.id, data)
     entry.enabled = value
     try:
-        table.save()
+        data.save()
     except Exception as e:
         sys.exit(f"{e}")
 
@@ -166,64 +171,53 @@ def disable_command(args: argparse.Namespace):
 
 def add_command(args: argparse.Namespace):
     try:
-        entry = Entry.from_string(args.source.strip())
+        entry = apt_source.sources.Entry.from_string(args.source.strip())
     except Exception as e:
         sys.exit("Error: bad source format")
 
-    table = Table()
-    table.load()
+    data = Database()
+    data.load()
     entry.enabled = args.enable
-    table.add(entry)
+    data.add_source(entry)
     try:
-        table.save()
+        data.save()
     except Exception as e:
         sys.exit(f"{e}")
 
 
 def remove_command(args: argparse.Namespace):
-    table = Table()
-    table.load()
-    id, entry = find_helper(args.source, table)
-    loc = table.get_location(id)
-    if loc is not None:
-        if loc.file.name == SOURCES_LIST_FILE_NAME:
-            table.remove(id)
-        else:
-            entry.enabled = False
+    data = Database()
+    data.load()
+    path, table, id, entry = find_helper(args.source, data)
+    if path.name == SOURCES_LIST_FILE_NAME:
+        table.remove(id)
     else:
         entry.enabled = False
 
     try:
-        table.save()
+        data.save()
     except Exception as e:
         sys.exit(f"{e}")
 
 
 def show_command(args: argparse.Namespace):
-    table = Table()
-    table.load()
-    id, entry = find_helper(args.source, table)
+    data = Database()
+    data.load()
+    path, table, id, entry = find_helper(args.source, data)
     result = [f"Type: {entry.type}"]
     if entry.sign is not None:
         result.append(f"Sign: {entry.sign}")
-        try:
-            vendor_table = vendors.Table()
-            vendor_table.load()
-            vendor_entry = vendor_table.get(entry.sign)
-            if vendor_entry:
-                result.append(f"- Fingerprint: {vendor_entry.fingerprint}")
-                result.append(f"- Name: {vendor_entry.name}")
-        except Exception:
-            pass
+        vendor_entry = data.get_vendor(entry.sign)
+        if vendor_entry:
+            result.append(f"- Fingerprint: {vendor_entry.fingerprint}")
+            result.append(f"- Name: {vendor_entry.name}")
 
     result += [
         f"URI: {entry.uri}",
         f"Suite: {entry.suite}",
         f"Components: {', '.join(entry.components)}",
     ]
-    loc = table.get_location(id)
-    if loc is not None:
-        result.append(f"File system: {loc.file}:{loc.line_number}")
+    result.append(f"File system: {path.as_posix()}:{table.get_location(id)}")
     print("\n".join(result))
 
 
