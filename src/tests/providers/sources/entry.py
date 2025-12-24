@@ -1,6 +1,6 @@
 from faker.providers import BaseProvider
 import random
-from apt_source.sources import Entry
+from apt_source.api.sources import Entry
 
 
 class Provider(BaseProvider):

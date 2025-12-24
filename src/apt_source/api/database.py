@@ -16,8 +16,8 @@
 # Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA.
 #
 
-import apt_source.sources.table as sources
-import apt_source.vendors.table as vendors
+from . import sources
+from . import vendors
 
 from pathlib import Path
 from typing import Optional

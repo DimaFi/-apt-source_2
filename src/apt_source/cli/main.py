@@ -2,14 +2,14 @@ from pathlib import Path
 import argparse
 import sys
 import tabulate
-from apt_source.database import (
+
+from .. import api as api
+
+from ..api.database import (
     SOURCES_LIST_DIR_NAME,
     SOURCES_LIST_FILE_NAME,
     DEFAULT_APT_DIR,
 )
-from apt_source.database import Database
-import apt_source.sources
-import apt_source.vendors
 
 ROOT_LOG_PATH = Path("/var/log/apt-source/source.log")
 USER_LOG_PATH = Path.home() / ".local/share/apt-source/source.log"
@@ -43,7 +43,7 @@ class HideOptions:
 
 
 def list_command(args: argparse.Namespace):
-    data = Database()
+    data = api.Database()
     try:
         data.load()
     except Exception as e:
@@ -121,7 +121,7 @@ def fix_command(args: argparse.Namespace):
             if not line or line.startswith("#"):
                 continue
             try:
-                apt_source.sources.Entry.from_string(line)
+                api.sources.Entry.from_string(line)
             except Exception:
                 content[i] = ""
                 needs_fix = True
@@ -133,8 +133,8 @@ def fix_command(args: argparse.Namespace):
 
 
 def find_helper(
-    prefix_id: str, data: Database
-) -> tuple[Path, apt_source.sources.Table, str, apt_source.sources.Entry]:
+    prefix_id: str, data: api.Database
+) -> tuple[Path, api.sources.Table, str, api.sources.Entry]:
     results = []
     for path, table in data.list_source_tables().items():
         results += [
@@ -150,7 +150,7 @@ def find_helper(
 
 
 def toggle_helper(args: argparse.Namespace, value: bool):
-    data = Database()
+    data = api.Database()
     data.load()
 
     _, _, _, entry = find_helper(args.id, data)
@@ -171,11 +171,11 @@ def disable_command(args: argparse.Namespace):
 
 def add_command(args: argparse.Namespace):
     try:
-        entry = apt_source.sources.Entry.from_string(args.source.strip())
+        entry = api.sources.Entry.from_string(args.source.strip())
     except Exception as e:
         sys.exit("Error: bad source format")
 
-    data = Database()
+    data = api.Database()
     data.load()
     entry.enabled = args.enable
     data.add_source(entry)
@@ -186,7 +186,7 @@ def add_command(args: argparse.Namespace):
 
 
 def remove_command(args: argparse.Namespace):
-    data = Database()
+    data = api.Database()
     data.load()
     path, table, id, entry = find_helper(args.source, data)
     if path.name == SOURCES_LIST_FILE_NAME:
@@ -201,7 +201,7 @@ def remove_command(args: argparse.Namespace):
 
 
 def show_command(args: argparse.Namespace):
-    data = Database()
+    data = api.Database()
     data.load()
     path, table, id, entry = find_helper(args.source, data)
     result = [f"Type: {entry.type}"]

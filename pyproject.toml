@@ -28,7 +28,7 @@ dev = ["pytest>=7.0", "faker>=25.0.0"]
 source = "https://altlinux.space/sheriffkorov/apt-source"
 
 [project.scripts]
-apt-source = "apt_source.main:main"
+apt-source = "apt_source.cli.main:main"
 
 [build-system]
 requires = ["setuptools"]

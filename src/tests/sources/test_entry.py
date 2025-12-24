@@ -1,4 +1,4 @@
-from apt_source.sources import Entry
+from apt_source.api.sources import Entry
 from tests.providers.sources.entry import Provider
 from faker import Faker
 import pytest
