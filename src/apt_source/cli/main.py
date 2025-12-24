@@ -1,6 +1,7 @@
 from pathlib import Path
 import argparse
 import sys
+from typing import Optional
 import tabulate
 
 from .. import api as api
@@ -9,6 +10,7 @@ from ..api.database import (
     SOURCES_LIST_DIR_NAME,
     SOURCES_LIST_FILE_NAME,
     DEFAULT_APT_DIR,
+    Database,
 )
 
 ROOT_LOG_PATH = Path("/var/log/apt-source/source.log")
@@ -221,6 +223,47 @@ def show_command(args: argparse.Namespace):
     print("\n".join(result))
 
 
+def sign_helper(data: Database, source_prefix_id: str, vendor_id: Optional[str]):
+    try:
+        _, _, source_id, _ = find_helper(source_prefix_id, data)
+        data.sign(source_id, vendor_id)
+        data.save()
+    except Exception as e:
+        sys.exit(f"{e}")
+
+
+def sign_command(args: argparse.Namespace):
+    data = api.Database()
+    data.load()
+    if not args.source_id:
+        headers = ["ID", "Fingerprint", "Name"]
+        entries: list[list[str]] = []
+        for table in data.list_vendor_tables().values():
+            for entry in table.list_all().values():
+                entries.append([entry.id, entry.fingerprint, entry.name])
+        print(tabulate.tabulate(entries, tablefmt="plain", headers=headers))
+        sys.exit(0)
+
+    if args.sign_id:
+        sign_helper(data, args.source_id, args.sign_id)
+        sys.exit(0)
+
+    _, _, _, source = find_helper(args.source_id, data)
+    if not source.sign:
+        print("The source is not signed.")
+        sys.exit(0)
+    vendor = data.get_vendor(source.sign)
+    if not vendor:
+        sys.exit(f"Error: sign '{source.sign}'")
+    print(f"ID: {vendor.id}\nFingerprint: {vendor.fingerprint}\nName: {vendor.name}")
+
+
+def unsign_command(args: argparse.Namespace):
+    data = api.Database()
+    data.load()
+    sign_helper(data, args.source_id, None)
+
+
 def main():
     parser = argparse.ArgumentParser()
     subparsers = parser.add_subparsers(title="commands", dest="command", required=True)
@@ -277,6 +320,17 @@ def main():
     show_parser = subparsers.add_parser("show", help="Show entry metadata")
     show_parser.add_argument("source", type=str, help="source")
     show_parser.set_defaults(function=show_command)
+
+    sign_parser = subparsers.add_parser("sign", help="Add sign to source by given ID")
+    sign_parser.add_argument("source_id", type=str, nargs="?", help="source")
+    sign_parser.add_argument("sign_id", type=str, nargs="?", help="source")
+    sign_parser.set_defaults(function=sign_command)
+
+    unsign_parser = subparsers.add_parser(
+        "unsign", help="Remove sign from entry by given ID"
+    )
+    unsign_parser.add_argument("source_id", type=str, help="source")
+    unsign_parser.set_defaults(function=unsign_command)
 
     args = parser.parse_args()
     args.function(args)
