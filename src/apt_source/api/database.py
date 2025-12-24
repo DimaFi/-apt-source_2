@@ -30,6 +30,12 @@ VENDORS_LIST_DIR_NAME = VENDORS_LIST_FILE_NAME + ".d"
 
 
 class Database:
+    class MissingSourceError(Exception):
+        pass
+
+    class MissingVendorError(Exception):
+        pass
+
     def __init__(
         self,
         apt_conf_dir: Path = DEFAULT_APT_DIR,
@@ -83,6 +89,7 @@ class Database:
         Args:
             id: Entry identifier.
         """
+
         path = self.apt_conf_dir / SOURCES_LIST_FILE_NAME
         table = self.path_to_source_table.get(path, None)
         if not table:
@@ -113,6 +120,35 @@ class Database:
 
     def list_vendor_tables(self) -> dict[Path, vendors.Table]:
         return self.path_to_vendor_table
+
+    def sign(self, source_id: str, vendor_id: Optional[str]):
+        """
+        Sign source entry by vendor ID.
+
+        Args:
+            source_id: Source identifier.
+            vendor_id: Vendor identifier.
+
+        Raises:
+            Database.MissingSourceError: if source with given ID
+              is not registered in the database.
+            Database.MissingVendorError: if vendor with given ID
+              is not registered in the database.
+        """
+
+        source = self.get_source(source_id)
+        if source is None:
+            raise Database.MissingSourceError(f"Source '{source_id}' not found")
+
+        if vendor_id is None:
+            source.sign = None
+            return
+
+        vendor = self.get_vendor(vendor_id)
+        if vendor is None:
+            raise Database.MissingVendorError(f"Vendor '{vendor_id}' not found")
+        source.sign = vendor_id
+        # TODO: Sign validation
 
     def _find_table(self, id: str, tables: dict):
         for table in tables.values():
