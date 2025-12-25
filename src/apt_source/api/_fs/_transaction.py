@@ -93,6 +93,7 @@ class PseudoatomicTransaction:
     def commit(self) -> None:
         for target, tmp in self._target_path_to_tmp_path.items():
             os.replace(tmp, target)
+            self.register(target)
 
     def clear(self) -> None:
         for tmp_path in self._target_path_to_tmp_path.values():
