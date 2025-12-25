@@ -18,9 +18,11 @@
 
 from . import sources
 from . import vendors
+from ._fs import _transaction
 
 from pathlib import Path
 from typing import Optional
+
 
 DEFAULT_APT_DIR = Path("/etc/apt")
 SOURCES_LIST_FILE_NAME = "sources.list"
@@ -43,7 +45,9 @@ class Database:
         self.apt_conf_dir: Path = apt_conf_dir
         self.path_to_source_table: dict[Path, sources.Table] = {}
         self.path_to_vendor_table: dict[Path, vendors.Table] = {}
-        self.path_to_loading_mtime: dict[Path, int] = {}
+        self._transaction: _transaction.PseudoatomicTransaction = (
+            _transaction.PseudoatomicTransaction()
+        )
 
     def load(self) -> None:
         """
@@ -74,13 +78,10 @@ class Database:
         """
 
         for path, table in self.path_to_source_table.items():
-            loading_mtime = self.path_to_loading_mtime[path]
-            current_mtime = path.stat().st_mtime_ns
-            if loading_mtime != current_mtime:
-                raise Exception(
-                    f"The source '{path.as_posix()}' has been modified. The operation may not be safe."
-                )
-            path.write_text(table.dumps())
+            self._transaction.stage_write(path, table.dumps())
+        self._transaction.prepare()
+        self._transaction.commit()
+        self._transaction.clear()
 
     def add_source(self, entry: sources.Entry) -> None:
         """
@@ -95,6 +96,7 @@ class Database:
         if not table:
             table = sources.Table()
             self.path_to_source_table[path] = table
+            self._transaction.register(path)
         table.add(entry)
 
     def remove_source(self, id: str) -> None:
@@ -161,17 +163,15 @@ class Database:
         self.path_to_source_table.clear()
         main_source_file_path = self.apt_conf_dir / SOURCES_LIST_FILE_NAME
         table = sources.Table()
-        mtime = main_source_file_path.stat().st_mtime_ns
+        self._transaction.register(main_source_file_path)
         table.loads(main_source_file_path.read_text())
         self.path_to_source_table[main_source_file_path] = table
-        self.path_to_loading_mtime[main_source_file_path] = mtime
 
         for file_path in (self.apt_conf_dir / SOURCES_LIST_DIR_NAME).glob("*.list"):
             table = sources.Table()
-            mtime = file_path.stat().st_mtime_ns
+            self._transaction.register(file_path)
             table.loads(file_path.read_text())
             self.path_to_source_table[file_path] = table
-            self.path_to_loading_mtime[file_path] = mtime
 
     def _load_vendors(self) -> None:
         self.path_to_vendor_table.clear()
