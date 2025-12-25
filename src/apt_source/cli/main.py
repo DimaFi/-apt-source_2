@@ -291,8 +291,9 @@ def main():
     )
     list_parser.set_defaults(function=list_command)
 
-    fix_parser = subparsers.add_parser("fix", help="Fix sources deleting invalid lines")
-    fix_parser.set_defaults(function=fix_command)
+    show_parser = subparsers.add_parser("show", help="Show entry metadata")
+    show_parser.add_argument("source", type=str, help="source")
+    show_parser.set_defaults(function=show_command)
 
     enable_parser = subparsers.add_parser("enable", help="Enable source by ID")
     enable_parser.add_argument("id", type=str, help="ID of source")
@@ -317,10 +318,6 @@ def main():
     remove_parser.add_argument("source", type=str, help="source")
     remove_parser.set_defaults(function=remove_command)
 
-    show_parser = subparsers.add_parser("show", help="Show entry metadata")
-    show_parser.add_argument("source", type=str, help="source")
-    show_parser.set_defaults(function=show_command)
-
     sign_parser = subparsers.add_parser("sign", help="Add sign to source by given ID")
     sign_parser.add_argument("source_id", type=str, nargs="?", help="source")
     sign_parser.add_argument("sign_id", type=str, nargs="?", help="source")
@@ -331,6 +328,9 @@ def main():
     )
     unsign_parser.add_argument("source_id", type=str, help="source")
     unsign_parser.set_defaults(function=unsign_command)
+
+    fix_parser = subparsers.add_parser("fix", help="Fix sources deleting invalid lines")
+    fix_parser.set_defaults(function=fix_command)
 
     args = parser.parse_args()
     args.function(args)
