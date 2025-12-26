@@ -138,9 +138,7 @@ class Table:
         )
 
     def dumps(self) -> str:
-        if not self.source:
-            return ""
-        lines = self.source.splitlines()
+        lines = self.source.splitlines() if self.source else []
         for id, entry in self.id_to_entry.items():
             line = entry.to_string() if entry else ""
             line_number = self.id_to_source_line_number.get(id, None)
