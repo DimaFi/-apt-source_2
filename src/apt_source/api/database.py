@@ -90,7 +90,7 @@ class Database:
         Add entry to default source table.
 
         Args:
-            id: Entry identifier.
+            entry: Source entry.
         """
 
         path = self.apt_conf_dir / SOURCES_LIST_FILE_NAME
@@ -102,27 +102,68 @@ class Database:
         table.add(entry)
 
     def remove_source(self, id: str) -> None:
+        """
+        Remove source entry from database.
+
+        Args:
+            id: Entry identifier.
+        """
+
         table = self._find_table(id=id, tables=self.path_to_source_table)
         if not table:
             return None
         return table.remove(id)
 
     def get_source(self, id: str) -> Optional[sources.Entry]:
+        """
+        Retrieve source entry by ID.
+
+        Args:
+            id: Entry identifier.
+
+        Returns:
+            Entry or None if not found.
+        """
+
         table = self._find_table(id=id, tables=self.path_to_source_table)
         if not table:
             return None
         return table.get(id)
 
     def list_source_tables(self) -> dict[Path, sources.Table]:
+        """
+        List source tables of database.
+
+        Returns:
+            Dictionary of paths and corresponding tables.
+        """
+
         return self.path_to_source_table
 
     def get_vendor(self, id: str) -> Optional[vendors.Entry]:
+        """
+        Retrieve vendor entry by ID.
+
+        Args:
+            id: Entry identifier.
+
+        Returns:
+            Entry or None if not found.
+        """
+
         table = self._find_table(id=id, tables=self.path_to_vendor_table)
         if not table:
             return None
         return table.get(id)
 
     def list_vendor_tables(self) -> dict[Path, vendors.Table]:
+        """
+        List vendor tables of database.
+
+        Returns:
+            Dictionary of paths and corresponding tables.
+        """
+
         return self.path_to_vendor_table
 
     def sign(self, source_id: str, vendor_id: Optional[str]):
