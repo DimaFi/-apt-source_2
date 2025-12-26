@@ -82,6 +82,8 @@ class Database:
         self._transaction.prepare()
         self._transaction.commit()
         self._transaction.clear()
+        for path, table in self.path_to_source_table.items():
+            table.source = table.dumps()
 
     def add_source(self, entry: sources.Entry) -> None:
         """
