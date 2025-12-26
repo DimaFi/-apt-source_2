@@ -44,9 +44,6 @@ class Table:
     assigning stable IDs, tracking source location and source modification strategy.
     """
 
-    class Exception(Exception):
-        pass
-
     class IdGenerator:
         """Generates hash as identifier"""
 
