@@ -61,8 +61,11 @@ class PseudoatomicTransaction:
                 f.write(content)
                 f.flush()
                 os.fsync(f.fileno())
-                os.chmod(tmp_name, stat.S_IMODE(path.stat().st_mode))
-                os.chown(tmp_name, path.stat().st_uid, path.stat().st_gid)
+                if path.exists():
+                    os.chmod(tmp_name, stat.S_IMODE(path.stat().st_mode))
+                    os.chown(tmp_name, path.stat().st_uid, path.stat().st_gid)
+                else:
+                    os.chmod(tmp_name, 0o644)
         except Exception:
             tmp_path.unlink(missing_ok=True)
             raise

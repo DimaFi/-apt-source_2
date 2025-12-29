@@ -130,6 +130,34 @@ class Repository:
 
         return self._path_to_table
 
+    def get_table(self, path: Path) -> Optional[Table]:
+        """
+        Retrieve table by path.
+
+        Args:
+            path: Target path.
+
+        Returns:
+            Table or None if not found.
+        """
+
+        return self._path_to_table.get(path)
+
+    def get_or_create_table(self, path: Path) -> Table:
+        """
+        Retrieve table by path or create table if not found.
+
+        Args:
+            path: Target path.
+
+        Returns:
+            Table.
+        """
+
+        if path not in self._path_to_table:
+            self._path_to_table[path] = Table()
+        return self._path_to_table[path]
+
     def _find_table(self, id: str, tables: dict):
         for table in tables.values():
             entry = table.get(id)
