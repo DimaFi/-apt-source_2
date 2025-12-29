@@ -17,14 +17,13 @@
 #
 
 from . import Entry, Table
-from .._fs import _transaction
 
 from pathlib import Path
 from typing import Optional
 
 
-VENDORS_LIST_FILE_NAME = "vendors.list"
-VENDORS_LIST_DIR_NAME = VENDORS_LIST_FILE_NAME + ".d"
+FILE_NAME = "vendors.list"
+DIR_NAME = FILE_NAME + ".d"
 
 
 class Repository:
@@ -46,12 +45,12 @@ class Repository:
         """
 
         self._path_to_table.clear()
-        main_source_file_path = self._apt_conf_dir / VENDORS_LIST_FILE_NAME
+        main_source_file_path = self._apt_conf_dir / FILE_NAME
         table = Table()
         table.loads(main_source_file_path.read_text())
         self._path_to_table[main_source_file_path] = table
 
-        for file_path in (self._apt_conf_dir / VENDORS_LIST_DIR_NAME).glob("*.list"):
+        for file_path in (self._apt_conf_dir / DIR_NAME).glob("*.list"):
             table = Table()
             table.loads(file_path.read_text())
             self._path_to_table[file_path] = table

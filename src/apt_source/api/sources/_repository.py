@@ -23,8 +23,8 @@ from pathlib import Path
 from typing import Optional
 
 
-SOURCES_LIST_FILE_NAME = "sources.list"
-SOURCES_LIST_DIR_NAME = SOURCES_LIST_FILE_NAME + ".d"
+FILE_NAME = "sources.list"
+DIR_NAME = FILE_NAME + ".d"
 
 
 class Repository:
@@ -49,13 +49,13 @@ class Repository:
         """
 
         self._path_to_table.clear()
-        main_source_file_path = self._apt_conf_dir / SOURCES_LIST_FILE_NAME
+        main_source_file_path = self._apt_conf_dir / FILE_NAME
         table = Table()
         self._transaction.register(main_source_file_path)
         table.loads(main_source_file_path.read_text())
         self._path_to_table[main_source_file_path] = table
 
-        for file_path in (self._apt_conf_dir / SOURCES_LIST_DIR_NAME).glob("*.list"):
+        for file_path in (self._apt_conf_dir / DIR_NAME).glob("*.list"):
             table = Table()
             self._transaction.register(file_path)
             table.loads(file_path.read_text())
@@ -90,7 +90,7 @@ class Repository:
             entry: Source entry.
         """
 
-        path = self._apt_conf_dir / SOURCES_LIST_FILE_NAME
+        path = self._apt_conf_dir / FILE_NAME
         table = self._path_to_table.get(path, None)
         if not table:
             table = Table()

@@ -26,5 +26,6 @@ modifying, and saving APT repository definitions located in
 
 from .entry import Entry
 from .table import Table
+from ._repository import DIR_NAME, FILE_NAME
 
-__all__ = ["Entry", "Table"]
+__all__ = ["Entry", "Table", "DIR_NAME", "FILE_NAME"]

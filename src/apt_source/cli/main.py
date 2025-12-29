@@ -11,7 +11,7 @@ from ..api.database import (
     Database,
 )
 
-from ..api.sources._repository import SOURCES_LIST_DIR_NAME, SOURCES_LIST_FILE_NAME
+from ..api import sources
 
 ROOT_LOG_PATH = Path("/var/log/apt-source/source.log")
 USER_LOG_PATH = Path.home() / ".local/share/apt-source/source.log"
@@ -107,14 +107,14 @@ def list_command(args: argparse.Namespace):
 
 
 def fix_command(args: argparse.Namespace):
-    if not (DEFAULT_APT_DIR / SOURCES_LIST_FILE_NAME).exists():
+    if not (DEFAULT_APT_DIR / sources.FILE_NAME).exists():
         try:
-            (DEFAULT_APT_DIR / SOURCES_LIST_FILE_NAME).touch()
+            (DEFAULT_APT_DIR / sources.FILE_NAME).touch()
         except Exception as e:
             sys.exit(f"{e}")
 
-    for path in list((DEFAULT_APT_DIR / SOURCES_LIST_DIR_NAME).glob("*.list")) + [
-        (DEFAULT_APT_DIR / SOURCES_LIST_FILE_NAME)
+    for path in list((DEFAULT_APT_DIR / sources.DIR_NAME).glob("*.list")) + [
+        (DEFAULT_APT_DIR / sources.FILE_NAME)
     ]:
         content = path.read_text().splitlines()
         needs_fix = False
@@ -191,7 +191,7 @@ def remove_command(args: argparse.Namespace):
     db = api.Database()
     db.load()
     path, table, id, entry = find_helper(args.source, db)
-    if path.name == SOURCES_LIST_FILE_NAME:
+    if path.name == sources.FILE_NAME:
         table.remove(id)
     else:
         entry.enabled = False
