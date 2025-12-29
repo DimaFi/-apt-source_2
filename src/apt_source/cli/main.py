@@ -7,11 +7,11 @@ import tabulate
 from .. import api as api
 
 from ..api.database import (
-    SOURCES_LIST_DIR_NAME,
-    SOURCES_LIST_FILE_NAME,
     DEFAULT_APT_DIR,
     Database,
 )
+
+from ..api.sources._repository import SOURCES_LIST_DIR_NAME, SOURCES_LIST_FILE_NAME
 
 ROOT_LOG_PATH = Path("/var/log/apt-source/source.log")
 USER_LOG_PATH = Path.home() / ".local/share/apt-source/source.log"
@@ -45,9 +45,9 @@ class HideOptions:
 
 
 def list_command(args: argparse.Namespace):
-    data = api.Database()
+    db = api.Database()
     try:
-        data.load()
+        db.load()
     except Exception as e:
         sys.exit(f"error: error loading the list of sources: {str(e)}")
 
@@ -56,7 +56,7 @@ def list_command(args: argparse.Namespace):
     format = FORMAT_ALIASES.get(args.format, None)
     if not format:
         entries: list[list[str]] = []
-        for table in data.list_source_tables().values():
+        for table in db.sources.list_entries().values():
             for id, entry in table.list_all().items():
                 if entry.enabled or args.all:
                     entries.append(
@@ -83,7 +83,7 @@ def list_command(args: argparse.Namespace):
     entries: list[list[str]] = []
     if args.all:
         header.append("Enabled")
-    for table in data.list_source_tables().values():
+    for table in db.sources.list_entries().values():
         for id, entry in table.list_all().items():
             if not (args.all or entry.enabled):
                 continue
@@ -135,10 +135,10 @@ def fix_command(args: argparse.Namespace):
 
 
 def find_helper(
-    prefix_id: str, data: api.Database
+    prefix_id: str, db: api.Database
 ) -> tuple[Path, api.sources.Table, str, api.sources.Entry]:
     results = []
-    for path, table in data.list_source_tables().items():
+    for path, table in db.sources.list_entries().items():
         results += [
             (path, table, id, entry)
             for id, entry in table.list_all().items()
@@ -152,13 +152,13 @@ def find_helper(
 
 
 def toggle_helper(args: argparse.Namespace, value: bool):
-    data = api.Database()
-    data.load()
+    db = api.Database()
+    db.load()
 
-    _, _, _, entry = find_helper(args.id, data)
+    _, _, _, entry = find_helper(args.id, db)
     entry.enabled = value
     try:
-        data.save()
+        db.save()
     except Exception as e:
         sys.exit(f"{e}")
 
@@ -177,39 +177,39 @@ def add_command(args: argparse.Namespace):
     except Exception as e:
         sys.exit("Error: bad source format")
 
-    data = api.Database()
-    data.load()
+    db = api.Database()
+    db.load()
     entry.enabled = args.enable
-    data.add_source(entry)
+    db.sources.add(entry)
     try:
-        data.save()
+        db.save()
     except Exception as e:
         sys.exit(f"{e}")
 
 
 def remove_command(args: argparse.Namespace):
-    data = api.Database()
-    data.load()
-    path, table, id, entry = find_helper(args.source, data)
+    db = api.Database()
+    db.load()
+    path, table, id, entry = find_helper(args.source, db)
     if path.name == SOURCES_LIST_FILE_NAME:
         table.remove(id)
     else:
         entry.enabled = False
 
     try:
-        data.save()
+        db.save()
     except Exception as e:
         sys.exit(f"{e}")
 
 
 def show_command(args: argparse.Namespace):
-    data = api.Database()
-    data.load()
-    path, table, id, entry = find_helper(args.source, data)
+    db = api.Database()
+    db.load()
+    path, table, id, entry = find_helper(args.source, db)
     result = [f"Type: {entry.type}"]
     if entry.sign is not None:
         result.append(f"Sign: {entry.sign}")
-        vendor_entry = data.get_vendor(entry.sign)
+        vendor_entry = db.vendors.get(entry.sign)
         if vendor_entry:
             result.append(f"- Fingerprint: {vendor_entry.fingerprint}")
             result.append(f"- Name: {vendor_entry.name}")
@@ -223,45 +223,45 @@ def show_command(args: argparse.Namespace):
     print("\n".join(result))
 
 
-def sign_helper(data: Database, source_prefix_id: str, vendor_id: Optional[str]):
+def sign_helper(db: Database, source_prefix_id: str, vendor_id: Optional[str]):
     try:
-        _, _, source_id, _ = find_helper(source_prefix_id, data)
-        data.sign(source_id, vendor_id)
-        data.save()
+        _, _, source_id, _ = find_helper(source_prefix_id, db)
+        db.sign(source_id, vendor_id)
+        db.save()
     except Exception as e:
         sys.exit(f"{e}")
 
 
 def sign_command(args: argparse.Namespace):
-    data = api.Database()
-    data.load()
+    db = api.Database()
+    db.load()
     if not args.source_id:
         headers = ["ID", "Fingerprint", "Name"]
         entries: list[list[str]] = []
-        for table in data.list_vendor_tables().values():
+        for table in db.vendors.list_entries().values():
             for entry in table.list_all().values():
                 entries.append([entry.id, entry.fingerprint, entry.name])
         print(tabulate.tabulate(entries, tablefmt="plain", headers=headers))
         sys.exit(0)
 
     if args.sign_id:
-        sign_helper(data, args.source_id, args.sign_id)
+        sign_helper(db, args.source_id, args.sign_id)
         sys.exit(0)
 
-    _, _, _, source = find_helper(args.source_id, data)
+    _, _, _, source = find_helper(args.source_id, db)
     if not source.sign:
         print("The source is not signed.")
         sys.exit(0)
-    vendor = data.get_vendor(source.sign)
+    vendor = db.vendors.get(source.sign)
     if not vendor:
         sys.exit(f"Error: sign '{source.sign}'")
     print(f"ID: {vendor.id}\nFingerprint: {vendor.fingerprint}\nName: {vendor.name}")
 
 
 def unsign_command(args: argparse.Namespace):
-    data = api.Database()
-    data.load()
-    sign_helper(data, args.source_id, None)
+    db = api.Database()
+    db.load()
+    sign_helper(db, args.source_id, None)
 
 
 def main():
