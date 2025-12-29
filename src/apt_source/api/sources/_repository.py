@@ -66,12 +66,19 @@ class Repository:
             self._transaction.stage_write(path, table.dumps())
 
     def _check_commit(self) -> None:
-        self._transaction.prepare()
+        try:
+            self._transaction.prepare()
+        except Exception:
+            self._transaction.clear()
+            raise
 
     # TODO: Atomicity must be ensured: implement atomic pattern
     def _commit(self) -> None:
-        self._transaction.commit()
-        self._transaction.clear()
+        try:
+            self._transaction.commit()
+            self._transaction.clear()
+        except Exception:
+            raise
         for path, table in self._path_to_table.items():
             table.source = table.dumps()
 
