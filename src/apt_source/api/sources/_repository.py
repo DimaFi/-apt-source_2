@@ -137,6 +137,27 @@ class Repository:
 
         return self._path_to_table
 
+    def add_table(self, path: Path, table: Table) -> None:
+        """
+        Add table by path.
+
+        Args:
+            path: Target path.
+            table: Target table.
+        """
+
+        self._path_to_table[path] = table
+
+    def remove_table(self, path: Path) -> None:
+        """
+        Remove table by path.
+
+        Args:
+            path: Target path.
+        """
+
+        self._path_to_table.pop(path)
+
     def get_table(self, path: Path) -> Optional[Table]:
         """
         Retrieve table by path.
