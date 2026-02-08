@@ -16,7 +16,7 @@
 # Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA.
 #
 
-from typing import Optional
+from typing import Optional, Callable
 import hashlib
 
 from .entry import Entry
@@ -133,6 +133,9 @@ class Table:
                 if entry is not None
             ]
         )
+
+    def select(self, predicate: Callable[[Entry], bool]) -> list[Entry]:
+        return [entry for entry in self.list_all().values() if predicate(entry)]
 
     def dumps(self) -> str:
         lines = self.source.splitlines() if self.source else []

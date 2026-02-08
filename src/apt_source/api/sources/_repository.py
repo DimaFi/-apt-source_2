@@ -20,7 +20,7 @@ from . import Entry, Table
 from .._fs import _transaction
 
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 
 FILE_NAME = "sources.list"
@@ -185,6 +185,12 @@ class Repository:
         if path not in self._path_to_table:
             self._path_to_table[path] = Table()
         return self._path_to_table[path]
+
+    def select(self, predicate: Callable[[Entry], bool]) -> list[Entry]:
+        result: list[Entry] = []
+        for table in self.list_entries().values():
+            result += table.select(predicate)
+        return result
 
     def _find_table(self, id: str, tables: dict):
         for table in tables.values():
