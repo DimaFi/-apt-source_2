@@ -158,7 +158,7 @@ class Table:
                     lines.append(line)
             elif line:
                 lines.append(line)
-        return "\n".join(lines)
+        return "\n".join(lines) + "\n"
 
     def _register(
         self, entity: Entry, line_number: Optional[int], strategy: ModificationStrategy
