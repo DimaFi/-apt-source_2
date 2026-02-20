@@ -48,6 +48,38 @@ The project is strictly divided into two modules:
      │ sources.Entry│ │ vendors.Entry│
      └──────────────┘ └──────────────┘
 
+#### Submodule `api.source`
+
+##### Entry
+
+`api.sources.Entry` represents APT-RPM repo line from sources lists as program entity and can be parsed from string and back.
+
+##### Table
+
+`api.sources.Table` represents string content of sources file as container of entries (`api.sources.Entry`) indexed by ID.
+The ID is constructed from significant entry fields (everything except vendor sign and enabling status).
+
+Entry also corresponds to line number in file content. Table can be parsed from string and back. Invalid entries
+are not included in table. Commented entries are included in table as disabled.
+
+Tables supports adding and removing entries. Changing entry contents also supported.
+
+##### Repository
+
+`api.sources.Repository` is functional entity over file system and includes mapping sources.list files to
+`api.sources.Table` examples. It supports transactional saving changes to file system.
+
+Repositories supports adding and removing tables by file paths.
+
+#### Submodule `api.vendors`
+
+The submodule includes analog entities (but read-only yet) for vendors.list.
+
+#### High-level API
+
+`api.Database` composes `api.sources.Repository` and `api.vendors.Repository`, building relationship
+between `sign` field from `api.sources.Entry` and entry as `api.vendors.Entry`.
+
 ## Installation
 
 ```bash
